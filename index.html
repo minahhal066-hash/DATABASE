@@ -1,0 +1,2185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aromatique Roastery — Specialty Coffee & MySQL Workspace</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        body {
+            background: radial-gradient(circle at top left, #24140B, #0E0805 65%);
+            color: #FBF5EE;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            min-height: 100vh;
+        }
+        .glass-panel {
+            background: rgba(27, 16, 10, 0.88);
+            border: 1px solid #3E2618;
+            backdrop-filter: blur(12px);
+        }
+        .coffee-card {
+            background: linear-gradient(180deg, #1F120B 0%, #150C07 100%);
+            border: 1px solid #3A2316;
+            transition: transform 0.2s ease, border-color 0.2s ease;
+        }
+        .coffee-card:hover {
+            transform: translateY(-3px);
+            border-color: #E4A853;
+        }
+    </style>
+</head>
+<body class="pb-16">
+
+    <!-- Toast Notification Banner -->
+    <div id="toastBanner" class="hidden fixed bottom-5 right-5 z-50 bg-[#1B100A] border border-[#E4A853] text-[#FBF5EE] px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 max-w-md">
+        <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
+        <span id="toastMessage" class="text-xs font-semibold"></span>
+    </div>
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 glass-panel border-b border-[#3E2618]">
+        <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#F3C178] to-[#C8742B] flex items-center justify-center text-[#120B07] font-black text-lg">
+                    <i class="fa-solid fa-mug-hot"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-extrabold tracking-tight text-[#FBF5EE]">Aromatique Roastery</h1>
+                    <p id="dbStatusText" class="text-[11px] text-amber-300 font-semibold">
+                        <i class="fa-solid fa-database mr-1"></i>Connecting to MySQL...
+                    </p>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <nav class="flex flex-wrap items-center gap-2">
+                <button type="button" id="tab-catalog" onclick="switchTab('catalog')" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-bold bg-[#E4A853] text-[#120B07] transition-all cursor-pointer shadow-md">
+                    Catalog (<span id="beanCountBadge">0</span>)
+                </button>
+                <button type="button" id="tab-orders" onclick="switchTab('orders')" class="tab-btn hidden px-4 py-2.5 rounded-xl text-sm font-bold bg-[#24160E] text-[#CEBBA8] hover:bg-[#321F14] hover:text-[#FBF5EE] transition-all border border-[#3E2618] cursor-pointer">
+                    Orders & Cart (<span id="cartCountBadge">0.0 kg</span>)
+                </button>
+                <button type="button" id="tab-operations" onclick="switchTab('operations')" class="tab-btn hidden px-4 py-2.5 rounded-xl text-sm font-bold bg-[#24160E] text-[#CEBBA8] hover:bg-[#321F14] hover:text-[#FBF5EE] transition-all border border-[#3E2618] cursor-pointer">
+                    Operations Workspace
+                </button>
+                <!-- DB Architecture visible ONLY to ADMIN -->
+                <button type="button" id="tab-database" onclick="switchTab('database')" class="tab-btn hidden px-4 py-2.5 rounded-xl text-sm font-bold bg-[#24160E] text-[#CEBBA8] hover:bg-[#321F14] hover:text-[#FBF5EE] transition-all border border-[#3E2618] cursor-pointer">
+                    DB Architecture
+                </button>
+            </nav>
+
+            <!-- Role & Sync Controls -->
+            <div class="flex items-center gap-2.5">
+                <button type="button" onclick="manualSqlSync()" title="Sync latest SQL changes immediately" class="px-3 py-2 rounded-xl bg-[#24160E] hover:bg-[#321F14] border border-[#3E2618] text-xs font-bold text-emerald-300 cursor-pointer">
+                    <i class="fa-solid fa-rotate mr-1"></i>Sync SQL
+                </button>
+                <button type="button" id="headerChatBtn" onclick="openChatDrawer()" class="hidden items-center gap-1.5 px-3 py-2 rounded-xl bg-[#24160E] hover:bg-[#321F14] border border-[#3E2618] text-xs font-bold text-[#F3C178] cursor-pointer">
+                    <i class="fa-solid fa-comments"></i>
+                    <span id="unreadMsgBadge" class="bg-[#E4A853] text-[#120B07] px-1.5 rounded-full text-[10px]">0</span>
+                </button>
+                <div class="text-right">
+                    <div id="currentUserName" class="text-xs font-bold text-[#FBF5EE]">Guest</div>
+                    <div id="currentUserRole" class="text-[10px] text-[#E4A853]">Role: GUEST</div>
+                </div>
+                <button type="button" onclick="openLoginModal()" class="px-3.5 py-2 rounded-xl bg-[#E4A853] hover:bg-[#F3C178] text-[#120B07] text-xs font-bold cursor-pointer">
+                    Switch Role
+                </button>
+                <button type="button" id="logoutBtn" onclick="logoutUser()" class="hidden px-3 py-2 rounded-xl bg-rose-950 hover:bg-rose-900 text-rose-200 border border-rose-700/50 text-xs font-bold cursor-pointer">
+                    Logout
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 pt-6 space-y-6">
+
+        <!-- KPI Stats Strip -->
+        <section class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="glass-panel rounded-2xl p-4">
+                <span class="text-xs text-[#CEBBA8]">Total Coffee Lots</span>
+                <div id="statTotalBeans" class="text-2xl font-extrabold text-[#F3C178] mt-1">0</div>
+            </div>
+            <div class="glass-panel rounded-2xl p-4">
+                <span class="text-xs text-[#CEBBA8]">Available Roastery Stock</span>
+                <div id="statTotalStock" class="text-2xl font-extrabold text-emerald-300 mt-1">0 kg</div>
+            </div>
+            <div class="glass-panel rounded-2xl p-4">
+                <span id="statThirdLabel" class="text-xs text-[#CEBBA8]">Roastery Quality</span>
+                <div id="statThirdValue" class="text-xs font-bold text-sky-300 mt-2">100% Specialty Grade</div>
+            </div>
+            <div class="glass-panel rounded-2xl p-4">
+                <span id="statFourthLabel" class="text-xs text-[#CEBBA8]">Total Sold</span>
+                <div id="statCartCount" class="text-2xl font-extrabold text-amber-300 mt-1">0 kg</div>
+            </div>
+        </section>
+
+        <!-- SECTION 1: CATALOG -->
+        <section id="section-catalog" class="space-y-5">
+            <div class="glass-panel rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                <input id="searchInput" oninput="state.page=1; filterAndRenderCatalog()" type="text" placeholder="Search bean name, ID, notes..." class="lg:col-span-2 bg-[#130C07] border border-[#3E2618] rounded-xl px-3.5 py-2 text-xs text-[#FBF5EE] focus:outline-none focus:border-[#E4A853]">
+                <select id="originFilter" onchange="state.page=1; filterAndRenderCatalog()" class="bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs text-[#FBF5EE]"></select>
+                <select id="categoryFilter" onchange="state.page=1; filterAndRenderCatalog()" class="bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs text-[#FBF5EE]">
+                    <option value="ALL">All Categories</option>
+                    <option value="Fruity & Floral">Fruity & Floral</option>
+                    <option value="Strong & High Caffeine">Strong & High Caffeine</option>
+                    <option value="Stress Relief & Smooth">Stress Relief & Smooth</option>
+                    <option value="Nutty & Chocolatey">Nutty & Chocolatey</option>
+                    <option value="Decaf & Wellness">Decaf & Wellness</option>
+                </select>
+                <select id="caffeineFilter" onchange="state.page=1; filterAndRenderCatalog()" class="bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs text-[#FBF5EE]">
+                    <option value="ALL">All Caffeine</option>
+                    <option value="High">High</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Low">Low</option>
+                    <option value="Decaf">Decaf</option>
+                </select>
+                <select id="roastFilter" onchange="state.page=1; filterAndRenderCatalog()" class="bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs text-[#FBF5EE]">
+                    <option value="ALL">All Roasts</option>
+                    <option value="Light">Light</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Dark">Dark</option>
+                    <option value="Espresso">Espresso</option>
+                </select>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <span id="paginationInfo" class="text-xs text-[#CEBBA8]">Showing 0 lots</span>
+                <div class="flex items-center gap-2">
+                    <select id="sortFilter" onchange="filterAndRenderCatalog()" class="bg-[#1B100A] border border-[#3E2618] rounded-xl px-3 py-1.5 text-xs">
+                        <option value="DEFAULT">Sort: Default</option>
+                        <option value="CAFFEINE_DESC">Caffeine: High to Low</option>
+                        <option value="PRICE_ASC">Price: Low to High</option>
+                        <option value="PRICE_DESC">Price: High to Low</option>
+                        <option value="STOCK_DESC">Stock: High to Low</option>
+                    </select>
+                    <select onchange="changePageSize(this.value)" class="bg-[#1B100A] border border-[#3E2618] rounded-xl px-3 py-1.5 text-xs">
+                        <option value="6">6 / page</option>
+                        <option value="12">12 / page</option>
+                        <option value="24">24 / page</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="coffeeGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+
+            <div class="flex items-center justify-center gap-3 pt-2">
+                <button type="button" id="btnPrevPage" onclick="prevPage()" class="px-4 py-2 rounded-xl bg-[#24160E] border border-[#3E2618] text-xs font-bold disabled:opacity-40 cursor-pointer">Prev</button>
+                <select id="pageJumpSelect" onchange="jumpToPage(this.value)" class="bg-[#1B100A] border border-[#3E2618] rounded-xl px-3 py-2 text-xs"></select>
+                <button type="button" id="btnNextPage" onclick="nextPage()" class="px-4 py-2 rounded-xl bg-[#24160E] border border-[#3E2618] text-xs font-bold disabled:opacity-40 cursor-pointer">Next</button>
+            </div>
+        </section>
+
+        <!-- SECTION 2: CUSTOMER ORDERS -->
+        <section id="section-orders" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 glass-panel rounded-2xl p-5 space-y-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-bold text-[#FBF5EE]">Shopping Cart</h2>
+                    <button type="button" onclick="clearCart()" class="text-xs text-rose-400 hover:underline cursor-pointer">Clear Cart</button>
+                </div>
+                <div id="cartItemsList" class="divide-y divide-[#2E1C12] space-y-4"></div>
+                <div class="border-t border-[#3E2618] pt-4 space-y-1.5 text-xs">
+                    <div class="flex justify-between"><span>Subtotal:</span><span id="cartSubtotal">$0.00</span></div>
+                    <div class="flex justify-between"><span>Shipping (Free over $60):</span><span id="cartShipping">$0.00</span></div>
+                    <div class="flex justify-between text-base font-bold text-[#F3C178] pt-1"><span>Total:</span><span id="cartTotal">$0.00</span></div>
+                </div>
+                <button type="button" onclick="checkoutOrder()" class="w-full py-3 rounded-xl bg-gradient-to-r from-[#F3C178] to-[#D4833B] text-[#120B07] font-extrabold text-sm cursor-pointer">
+                    Place Order & Sync to MySQL
+                </button>
+            </div>
+
+            <div class="glass-panel rounded-2xl p-5 space-y-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-bold">Order History</h2>
+                    <span id="orderHistoryCount" class="text-xs text-[#E4A853]">0 Orders</span>
+                </div>
+                <div id="orderHistoryList" class="space-y-3 max-h-[500px] overflow-y-auto"></div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: OPERATIONS WORKSPACE (Role-Tailored) -->
+        <section id="section-operations" class="hidden space-y-5">
+            <div class="glass-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 id="opsActiveRoleBanner" class="text-base font-extrabold text-[#F3C178]">Operations Workspace</h2>
+                    <p id="opsRoleSubtitle" class="text-xs text-[#CEBBA8]">Role-specific workspace synced live with MySQL</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <!-- Admin Monthly Report Button -->
+                    <button type="button" id="btnGenerateMonthlyReport" onclick="openMonthlyReportModal()" class="hidden px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer shadow">
+                        <i class="fa-solid fa-chart-column mr-1"></i> Generate Monthly Report
+                    </button>
+                    <!-- Propose Bean Lot: Analyst, Manager, Admin -->
+                    <button type="button" id="btnProposeStock" onclick="openStockProposalModal()" class="hidden px-3.5 py-2 rounded-xl bg-[#E4A853] text-[#120B07] text-xs font-bold cursor-pointer">
+                        + Propose Bean Lot
+                    </button>
+                    <!-- Log Vendor Shipment: Vendor, Manager, Admin -->
+                    <button type="button" id="btnLogShipment" onclick="openNewVendorShipmentModal()" class="hidden px-3.5 py-2 rounded-xl bg-[#24160E] border border-[#3E2618] text-[#F3C178] text-xs font-bold cursor-pointer">
+                        + Log Vendor Shipment
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div class="glass-panel rounded-xl p-3.5"><span class="text-[11px] text-[#CEBBA8]">Available Stock</span><div id="opsAvailableKg" class="text-lg font-bold text-emerald-300">0 kg</div></div>
+                <div class="glass-panel rounded-xl p-3.5"><span class="text-[11px] text-[#CEBBA8]">Total Sold</span><div id="opsSoldKg" class="text-lg font-bold">0 kg</div></div>
+                <div class="glass-panel rounded-xl p-3.5"><span class="text-[11px] text-[#CEBBA8]">Pending Requests</span><div id="opsPendingApprovalsCount" class="text-lg font-bold text-amber-300">0</div></div>
+                <div class="glass-panel rounded-xl p-3.5"><span class="text-[11px] text-[#CEBBA8]">Sales Revenue</span><div id="opsSalesRevenue" class="text-lg font-bold text-[#F3C178]">$0.00</div></div>
+            </div>
+
+            <!-- Admin Command Deck (ADMIN ONLY) -->
+            <div id="adminCommandDeck" class="hidden glass-panel rounded-2xl p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-sm font-bold text-[#F3C178]">Admin Team Directory & Activity Monitor</h3>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="openAddMemberModal('STORE_MANAGER')" class="px-3 py-1.5 rounded-xl bg-[#24160E] border border-[#3E2618] text-xs font-bold cursor-pointer">+ Add Manager</button>
+                        <button type="button" onclick="openAddMemberModal('BEAN_ANALYST')" class="px-3 py-1.5 rounded-xl bg-[#24160E] border border-[#3E2618] text-xs font-bold cursor-pointer">+ Add Analyst</button>
+                        <button type="button" onclick="openAddMemberModal('VENDOR')" class="px-3 py-1.5 rounded-xl bg-[#24160E] border border-[#3E2618] text-xs font-bold cursor-pointer">+ Add Vendor</button>
+                    </div>
+                </div>
+                <div id="adminProfilesGrid" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+                <div class="flex flex-wrap gap-2 pt-2">
+                    <button type="button" data-act-filter="ALL" onclick="setActivityFilter('ALL')" class="act-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-[#E4A853] text-[#120B07] cursor-pointer">All</button>
+                    <button type="button" data-act-filter="ORDER" onclick="setActivityFilter('ORDER')" class="act-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#24160E] text-[#CEBBA8] border border-[#3E2618] cursor-pointer">Orders</button>
+                    <button type="button" data-act-filter="INVENTORY" onclick="setActivityFilter('INVENTORY')" class="act-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#24160E] text-[#CEBBA8] border border-[#3E2618] cursor-pointer">Inventory</button>
+                    <button type="button" data-act-filter="USER" onclick="setActivityFilter('USER')" class="act-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#24160E] text-[#CEBBA8] border border-[#3E2618] cursor-pointer">Users</button>
+                    <button type="button" data-act-filter="MESSAGE" onclick="setActivityFilter('MESSAGE')" class="act-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#24160E] text-[#CEBBA8] border border-[#3E2618] cursor-pointer">Messages</button>
+                </div>
+                <div id="adminActivityList" class="space-y-2 max-h-60 overflow-y-auto text-xs"></div>
+            </div>
+
+            <!-- Role-Filtered Subtabs Bar -->
+            <div id="opsSubtabsBar" class="flex flex-wrap gap-2"></div>
+
+            <!-- Subtab 1: Stock & Sales Ledger (Admin & Store Manager only) -->
+            <div id="ops-subtab-organizer" class="hidden glass-panel rounded-2xl p-5 space-y-3 overflow-x-auto">
+                <div class="flex justify-between items-center">
+                    <h3 class="text-sm font-bold text-[#F3C178]">Stock & Sales Ledger</h3>
+                    <span id="ledgerLotCount" class="text-xs text-[#CEBBA8]">0 Bean Lots</span>
+                </div>
+                <table class="w-full text-left text-xs">
+                    <thead class="border-b border-[#3E2618] text-[#E4A853]">
+                        <tr>
+                            <th class="p-3">Bean Lot</th>
+                            <th class="p-3">Category</th>
+                            <th class="p-3">Caffeine</th>
+                            <th class="p-3">Stock</th>
+                            <th class="p-3">Sold</th>
+                            <th class="p-3">Incoming</th>
+                            <th class="p-3">Revenue</th>
+                            <th class="p-3">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stockCatalogBody" class="divide-y divide-[#2E1C12]"></tbody>
+                </table>
+            </div>
+
+            <!-- Subtab 2: Approval Pipeline (Bean Analyst, Store Manager, Admin) -->
+            <div id="ops-subtab-approvals" class="hidden glass-panel rounded-2xl p-5 space-y-3 overflow-x-auto">
+                <div>
+                    <h3 class="text-sm font-bold text-[#F3C178]">Quality & Approval Pipeline (Bean Analyst → Store Manager → Vendor)</h3>
+                    <p class="text-[11px] text-[#CEBBA8]">Step 1: Bean Analyst verifies bean lot quality & caffeine profile. Step 2: Store Manager approves & dispatches to Vendor.</p>
+                </div>
+                <table class="w-full text-left text-xs">
+                    <thead class="border-b border-[#3E2618] text-[#E4A853]">
+                        <tr>
+                            <th class="p-3">Req ID</th>
+                            <th class="p-3">Bean Details</th>
+                            <th class="p-3">Batch & Price</th>
+                            <th class="p-3">Submitted By</th>
+                            <th class="p-3">Workflow Status</th>
+                            <th class="p-3 text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stockApprovalBody" class="divide-y divide-[#2E1C12]"></tbody>
+                </table>
+            </div>
+
+            <!-- Subtab 3: Catalog Inventory CRUD (Admin, Store Manager, Bean Analyst can Create, Read, Edit, Delete) -->
+            <div id="ops-subtab-crud" class="hidden glass-panel rounded-2xl p-5 space-y-4 overflow-x-auto">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-sm font-bold text-[#F3C178]">Catalog Inventory CRUD (Create, Read, Edit, Delete)</h3>
+                        <p id="permissionSummaryText" class="text-xs text-[#CEBBA8]"></p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input id="adminSearchInput" oninput="renderAdminTable()" type="text" placeholder="Search / filter beans..." class="bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs text-[#FBF5EE]">
+                        <button type="button" onclick="openCreateBeanModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">
+                            <i class="fa-solid fa-plus mr-1"></i> Create Bean Lot
+                        </button>
+                    </div>
+                </div>
+                <table class="w-full text-left text-xs">
+                    <thead class="border-b border-[#3E2618] text-[#E4A853]">
+                        <tr>
+                            <th class="p-3">ID</th>
+                            <th class="p-3">Bean Name & Origin</th>
+                            <th class="p-3">Category</th>
+                            <th class="p-3">Caffeine</th>
+                            <th class="p-3">Roast</th>
+                            <th class="p-3">Price</th>
+                            <th class="p-3">Stock</th>
+                            <th class="p-3 text-right">Edit / Delete</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminTableBody" class="divide-y divide-[#2E1C12]"></tbody>
+                </table>
+            </div>
+
+            <!-- Subtab 4: Vendors & Shipments (Vendor, Store Manager, Admin) -->
+            <div id="ops-subtab-vendors" class="hidden glass-panel rounded-2xl p-5 space-y-3 overflow-x-auto">
+                <h3 class="text-sm font-bold text-[#F3C178]">Vendor Shipments & Approved Dispatches</h3>
+                <table class="w-full text-left text-xs">
+                    <thead class="border-b border-[#3E2618] text-[#E4A853]">
+                        <tr>
+                            <th class="p-3">Shipment ID</th>
+                            <th class="p-3">Vendor</th>
+                            <th class="p-3">Bean Lot</th>
+                            <th class="p-3">Quantity</th>
+                            <th class="p-3">ETA / Info</th>
+                            <th class="p-3">Status</th>
+                            <th class="p-3 text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="vendorShipmentsBody" class="divide-y divide-[#2E1C12]"></tbody>
+                </table>
+            </div>
+
+            <!-- Subtab 5: Direct Messages (All Staff) -->
+            <div id="ops-subtab-messages" class="hidden glass-panel rounded-2xl p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div id="inlineContactsList" class="space-y-2"></div>
+                <div class="md:col-span-2 flex flex-col justify-between bg-[#130C07] border border-[#3E2618] rounded-2xl p-4 h-96">
+                    <div id="inlineChatHeader" class="text-xs font-bold text-[#F3C178] border-b border-[#2E1C12] pb-2"></div>
+                    <div id="inlineChatMessagesBox" class="flex-1 overflow-y-auto py-3 space-y-2.5 text-xs"></div>
+                    <form onsubmit="sendInlineChatMessage(event)" class="flex gap-2 pt-2 border-t border-[#2E1C12]">
+                        <input id="inlineChatInput" type="text" placeholder="Write a message..." class="flex-1 bg-[#1B100A] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-[#E4A853] text-[#120B07] text-xs font-bold cursor-pointer">Send</button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 4: DATABASE ARCHITECTURE (ADMIN ONLY) -->
+        <section id="section-database" class="hidden glass-panel rounded-2xl p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-base font-extrabold text-[#F3C178]">MySQL Database Architecture & Schema (Admin Only)</h2>
+                    <p class="text-xs text-[#CEBBA8]">Database: <code>aromatique_roastery</code> — 8 Relational Tables in Third Normal Form (3NF)</p>
+                </div>
+                <div class="flex gap-2">
+                    <button type="button" id="db-sub-erd" onclick="switchDbSubtab('erd')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#E4A853] text-[#120B07] cursor-pointer">SQL Schemas (8 Tables)</button>
+                    <button type="button" id="db-sub-norm" onclick="switchDbSubtab('norm')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#24160E] text-[#CEBBA8] border border-[#3E2618] cursor-pointer">3NF Normalization</button>
+                    <button type="button" id="db-sub-sql" onclick="switchDbSubtab('sql')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#24160E] text-[#CEBBA8] border border-[#3E2618] cursor-pointer">Live SQL Sync</button>
+                </div>
+            </div>
+
+            <div id="db-panel-erd" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                <div class="bg-[#130C07] border border-[#3E2618] rounded-xl p-3.5 space-y-1">
+                    <div class="font-bold text-[#F3C178]">1. users</div>
+                    <p class="text-[#CEBBA8] font-mono text-[11px]">PK: user_id<br>full_name, role, email (UNIQUE), password_hash, specialty</p>
+                </div>
+                <div class="bg-[#130C07] border border-[#3E2618] rounded-xl p-3.5 space-y-1">
+                    <div class="font-bold text-[#F3C178]">2. coffee_bean_lots</div>
+                    <p class="text-[#CEBBA8] font-mono text-[11px]">PK: bean_id<br>name, origin, category, caffeine, roast, price, stock, sold, notes</p>
+                </div>
+                <div class="bg-[#130C07] border border-[#3E2618] rounded-xl p-3.5 space-y-1">
+                    <div class="font-bold text-[#F3C178]">3. orders</div>
+                    <p class="text-[#CEBBA8] font-mono text-[11px]">PK: order_id<br>FK: customer_id → users(user_id)<br>order_date, total_amount</p>
+                </div>
+                <div class="bg-[#130C07] border border-[#3E2618] rounded-xl p-3.5 space-y-1">
+                    <div class="font-bold text-[#F3C178]">4. order_items</div>
+                    <p class="text-[#CEBBA8] font-mono text-[11px]">PK: item_id<br>FK: order_id, bean_id<br>qty_kg, caffeine_pref, allergy_note, line_total</p>
+                </div>
+                <div class="bg-[#130C07] border border-[#3E2618] rounded-xl p-3.5 space-y-1">
+                    <div class="font-bold text-[#F3C178]">5. stock_proposals</div>
+                    <p class="text-[#CEBBA8] font-mono text-[11px]">PK: req_id<br>name, origin, category, caffeine, roast, price, stock_kg, analyst_approved, manager_approved, sent_to_vendor</p>
+                </div>
+                <div class="bg-[#130C07] border border-[#3E2618] rounded-xl p-3.5 space-y-1">
+                    <div class="font-bold text-[#F3C178]">6. vendor_shipments</div>
+                    <p class="text-[#CEBBA8] font-mono text-[11px]">PK: shipment_id<br>req_id, vendor_name, bean_name, qty_kg, eta, status</p>
+                </div>
+                <div class="bg-[#130C07] border border-[#3E2618] rounded-xl p-3.5 space-y-1">
+                    <div class="font-bold text-[#F3C178]">7. direct_messages</div>
+                    <p class="text-[#CEBBA8] font-mono text-[11px]">PK: message_id<br>FK: sender_id → users(user_id)<br>thread_key, message_text, sent_at</p>
+                </div>
+                <div class="bg-[#130C07] border border-[#3E2618] rounded-xl p-3.5 space-y-1">
+                    <div class="font-bold text-[#F3C178]">8. activity_logs</div>
+                    <p class="text-[#CEBBA8] font-mono text-[11px]">PK: act_id<br>act_type, act_text, act_time, created_at</p>
+                </div>
+            </div>
+
+            <div id="db-panel-norm" class="hidden bg-[#130C07] border border-[#3E2618] rounded-xl p-4 text-xs text-[#CEBBA8] space-y-2">
+                <p><strong class="text-[#F3C178]">1NF (First Normal Form):</strong> Every column stores atomic values; multi-item orders are decomposed into individual rows inside <code>order_items</code>.</p>
+                <p><strong class="text-[#F3C178]">2NF (Second Normal Form):</strong> All non-key attributes depend on the full primary key (e.g., <code>qty_kg</code> and <code>line_total</code> depend on <code>item_id</code>, while bean metadata stays in <code>coffee_bean_lots</code>).</p>
+                <p><strong class="text-[#F3C178]">3NF (Third Normal Form):</strong> Zero transitive dependencies—customer details live strictly in <code>users</code> and are referenced via <code>customer_id</code> foreign keys in <code>orders</code>.</p>
+            </div>
+
+            <div id="db-panel-sql" class="hidden bg-[#130C07] border border-[#3E2618] rounded-xl p-4 text-xs text-[#CEBBA8] space-y-2">
+                <p><strong class="text-emerald-300">Bidirectional Sync Active:</strong> Every UI action writes immediately to MySQL via REST endpoints (<code>/api/beans</code>, <code>/api/orders</code>, <code>/api/proposals</code>, <code>/api/shipments</code>, <code>/api/messages</code>).</p>
+                <p>Any direct SQL <code>UPDATE</code> or <code>DELETE</code> executed in MySQL Workbench syncs back automatically every 4 seconds or immediately via <strong>Sync SQL</strong>.</p>
+            </div>
+        </section>
+    </main>
+
+    <!-- TWO-STEP LOGIN MODAL ("Select Your Role" -> Portal + Email Login) -->
+    <div id="loginModal" class="hidden fixed inset-0 z-50 bg-black/80 items-center justify-center p-4">
+        <div class="glass-panel rounded-2xl max-w-2xl w-full p-6 space-y-5">
+            <div class="flex justify-between items-center border-b border-[#2E1C12] pb-3">
+                <div>
+                    <h3 class="text-base font-extrabold text-[#F3C178]">Select Your Role</h3>
+                    <p class="text-xs text-[#CEBBA8]">Choose your portal first, then sign in with your email</p>
+                </div>
+                <button type="button" onclick="closeLoginModal()" class="text-[#CEBBA8] hover:text-white cursor-pointer"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+
+            <!-- Step 1: Role Portal Selector -->
+            <div id="roleSelectorStep" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <button type="button" onclick="chooseLoginPortal('CUSTOMER')" class="text-left p-5 rounded-2xl bg-[#1A0F09] hover:bg-[#27170E] border border-[#3E2618] hover:border-[#E4A853] transition-all space-y-2 cursor-pointer">
+                    <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-[#F3C178] flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-mug-saucer"></i>
+                    </div>
+                    <div class="text-sm font-extrabold text-[#FBF5EE]">As a Customer</div>
+                    <p class="text-xs text-[#CEBBA8]">Browse specialty coffee beans, customize orders, manage cart & view order history.</p>
+                </button>
+
+                <button type="button" onclick="chooseLoginPortal('STAFF')" class="text-left p-5 rounded-2xl bg-[#1A0F09] hover:bg-[#27170E] border border-[#3E2618] hover:border-[#E4A853] transition-all space-y-2 cursor-pointer">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-lg">
+                        <i class="fa-solid fa-store"></i>
+                    </div>
+                    <div class="text-sm font-extrabold text-[#FBF5EE]">As Shop Owner / Shop Manager & Team</div>
+                    <p class="text-xs text-[#CEBBA8]">Sign in as Admin (Shop Owner), Store Manager, Bean Analyst, or Vendor.</p>
+                </button>
+            </div>
+
+            <!-- Step 2: Email Sign-In Portal (Filtered by chosen role group) -->
+            <div id="emailLoginStep" class="hidden space-y-4">
+                <div class="flex items-center justify-between">
+                    <span id="selectedPortalBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-[#2B1A10] text-[#F3C178] border border-[#5A3B26]"></span>
+                    <button type="button" onclick="backToRoleSelector()" class="text-xs text-[#CEBBA8] hover:text-[#F3C178] cursor-pointer">
+                        <i class="fa-solid fa-arrow-left mr-1"></i> Change Role Portal
+                    </button>
+                </div>
+
+                <form onsubmit="handleCredentialLogin(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <input id="loginIdentifierInput" type="email" placeholder="Email address" required class="bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+                    <input id="loginPasswordInput" type="password" placeholder="Password" class="bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+                    <button type="submit" class="bg-[#E4A853] hover:bg-[#F3C178] text-[#120B07] font-bold rounded-xl py-2 text-xs cursor-pointer">Sign In</button>
+                </form>
+
+                <div class="max-h-60 overflow-y-auto border border-[#3E2618] rounded-xl">
+                    <table class="w-full text-left text-xs">
+                        <tbody id="loginAccountsList" class="divide-y divide-[#2E1C12]"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ADMIN MONTHLY REPORT GENERATOR MODAL (with Visual Graphs & Send to Store Manager) -->
+    <div id="monthlyReportModal" class="hidden fixed inset-0 z-50 bg-black/80 items-center justify-center p-4">
+        <div class="glass-panel rounded-2xl max-w-3xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-[#2E1C12] pb-3">
+                <div>
+                    <h3 class="text-base font-extrabold text-[#F3C178]">Monthly Inventory & Sales Report (Admin)</h3>
+                    <p id="reportMonthSubtitle" class="text-xs text-[#CEBBA8]">Generated from live MySQL stock & sales records</p>
+                </div>
+                <button type="button" onclick="closeMonthlyReportModal()" class="text-[#CEBBA8] hover:text-white cursor-pointer"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+
+            <!-- Report KPIs -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div class="bg-[#130C07] border border-[#3E2618] rounded-xl p-3">
+                    <span class="text-[#CEBBA8]">Total Available Stock</span>
+                    <div id="repTotalStock" class="text-lg font-extrabold text-emerald-300 mt-0.5">0 kg</div>
+                </div>
+                <div class="bg-[#130C07] border border-[#3E2618] rounded-xl p-3">
+                    <span class="text-[#CEBBA8]">Total Sold This Month</span>
+                    <div id="repTotalSold" class="text-lg font-extrabold text-[#F3C178] mt-0.5">0 kg</div>
+                </div>
+                <div class="bg-[#130C07] border border-[#3E2618] rounded-xl p-3">
+                    <span class="text-[#CEBBA8]">Incoming Shipments</span>
+                    <div id="repIncomingKg" class="text-lg font-extrabold text-sky-300 mt-0.5">0 kg</div>
+                </div>
+                <div class="bg-[#130C07] border border-[#3E2618] rounded-xl p-3">
+                    <span class="text-[#CEBBA8]">Monthly Revenue</span>
+                    <div id="repTotalRevenue" class="text-lg font-extrabold text-amber-300 mt-0.5">$0.00</div>
+                </div>
+            </div>
+
+            <!-- Visual Graphs Section -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-[#130C07] border border-[#3E2618] rounded-xl p-4 space-y-3">
+                    <h4 class="text-xs font-bold text-[#F3C178]">Stock vs. Sold by Category (Graph)</h4>
+                    <div id="reportCategoryChart" class="space-y-3 text-xs"></div>
+                </div>
+                <div class="bg-[#130C07] border border-[#3E2618] rounded-xl p-4 space-y-3">
+                    <h4 class="text-xs font-bold text-[#F3C178]">Top Selling Coffee Lots (Graph)</h4>
+                    <div id="reportTopLotsChart" class="space-y-3 text-xs"></div>
+                </div>
+            </div>
+
+            <div>
+                <label class="text-xs text-[#CEBBA8]">Admin Note for Store Manager</label>
+                <input id="reportAdminNote" type="text" placeholder="e.g. Please prioritize restocking low-stock Fruity & Floral lots this month." class="w-full mt-1 bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+            </div>
+
+            <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-[#2E1C12]">
+                <button type="button" onclick="closeMonthlyReportModal()" class="px-4 py-2 rounded-xl bg-[#24160E] border border-[#3E2618] text-xs font-bold cursor-pointer">Close</button>
+                <button type="button" onclick="sendMonthlyReportToManager()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">
+                    <i class="fa-solid fa-paper-plane mr-1"></i> Send Report to Store Manager
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CUSTOMIZE MODAL (Customer) -->
+    <div id="customizeModal" class="hidden fixed inset-0 z-50 bg-black/75 items-center justify-center p-4">
+        <form onsubmit="confirmAddToCart(event)" class="glass-panel rounded-2xl max-w-md w-full p-6 space-y-4">
+            <div class="flex justify-between items-center">
+                <h3 id="customModalTitle" class="text-base font-bold text-[#F3C178]">Customize Lot</h3>
+                <button type="button" onclick="closeCustomizeModal()" class="text-[#CEBBA8] cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <p id="customModalMeta" class="text-xs text-[#CEBBA8]"></p>
+            <input type="hidden" id="customBeanId">
+            <div>
+                <label class="text-xs text-[#CEBBA8]">Quantity (kg)</label>
+                <input id="customQtyKg" type="number" step="0.5" min="0.5" required class="w-full mt-1 bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+            </div>
+            <div>
+                <label class="text-xs text-[#CEBBA8]">Caffeine Preference</label>
+                <select id="customCaffeinePref" class="w-full mt-1 bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+                    <option value="Standard Lot Strength">Standard Lot Strength</option>
+                    <option value="Extra High Boost">Extra High Boost</option>
+                    <option value="Gentle / Reduced">Gentle / Reduced</option>
+                </select>
+            </div>
+            <div>
+                <label class="text-xs text-[#CEBBA8]">Allergy / Prep Note</label>
+                <input id="customAllergyNote" type="text" placeholder="e.g. Whole bean, no nut cross-contact" class="w-full mt-1 bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-[#E4A853] text-[#120B07] font-bold text-xs cursor-pointer">Add to Cart</button>
+        </form>
+    </div>
+
+    <!-- CREATE BEAN MODAL (CRUD: Create) -->
+    <div id="createBeanModal" class="hidden fixed inset-0 z-50 bg-black/75 items-center justify-center p-4">
+        <form onsubmit="saveNewBeanLot(event)" class="glass-panel rounded-2xl max-w-md w-full p-6 space-y-3">
+            <div class="flex justify-between items-center">
+                <h3 class="text-base font-bold text-emerald-300">Create New Bean Lot</h3>
+                <button type="button" onclick="closeCreateBeanModal()" class="text-[#CEBBA8] cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <input id="createBeanName" type="text" placeholder="Bean Name (e.g. Colombia Supremo Gold)" required class="w-full bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+            <input id="createBeanOrigin" type="text" placeholder="Origin (e.g. Colombia)" required class="w-full bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+            <div class="grid grid-cols-3 gap-2">
+                <select id="createBeanCategory" class="bg-[#130C07] border border-[#3E2618] rounded-xl px-2 py-2 text-xs">
+                    <option value="Fruity & Floral">Fruity & Floral</option>
+                    <option value="Strong & High Caffeine">Strong & High Caffeine</option>
+                    <option value="Stress Relief & Smooth">Stress Relief & Smooth</option>
+                    <option value="Nutty & Chocolatey">Nutty & Chocolatey</option>
+                    <option value="Decaf & Wellness">Decaf & Wellness</option>
+                </select>
+                <select id="createBeanCaffeine" class="bg-[#130C07] border border-[#3E2618] rounded-xl px-2 py-2 text-xs">
+                    <option value="High">High</option>
+                    <option value="Medium" selected>Medium</option>
+                    <option value="Low">Low</option>
+                    <option value="Decaf">Decaf</option>
+                </select>
+                <select id="createBeanRoast" class="bg-[#130C07] border border-[#3E2618] rounded-xl px-2 py-2 text-xs">
+                    <option value="Light">Light</option>
+                    <option value="Medium" selected>Medium</option>
+                    <option value="Dark">Dark</option>
+                    <option value="Espresso">Espresso</option>
+                </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <input id="createBeanPrice" type="number" step="0.5" min="1" placeholder="Price / kg ($)" required class="bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+                <input id="createBeanStock" type="number" step="0.5" min="1" placeholder="Initial Stock (kg)" required class="bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+            </div>
+            <input id="createBeanNotes" type="text" placeholder="Tasting Notes (e.g. Caramel, toasted almond)" class="w-full bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer">Save Bean to Catalog & MySQL</button>
+        </form>
+    </div>
+
+    <!-- EDIT BEAN MODAL (CRUD: Update) -->
+    <div id="editBeanModal" class="hidden fixed inset-0 z-50 bg-black/75 items-center justify-center p-4">
+        <form onsubmit="saveBeanEdit(event)" class="glass-panel rounded-2xl max-w-md w-full p-6 space-y-3">
+            <div class="flex justify-between items-center">
+                <h3 class="text-base font-bold text-[#F3C178]">Edit Bean Lot (Update)</h3>
+                <button type="button" onclick="closeEditBeanModal()" class="text-[#CEBBA8] cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <input type="hidden" id="editBeanId">
+            <div>
+                <label class="text-xs text-[#CEBBA8]">Bean Name</label>
+                <input id="editBeanName" type="text" required class="w-full mt-1 bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <label class="text-xs text-[#CEBBA8]">Price ($/kg)</label>
+                    <input id="editBeanPrice" type="number" step="0.5" min="1" required class="w-full mt-1 bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+                </div>
+                <div>
+                    <label class="text-xs text-[#CEBBA8]">Stock (kg)</label>
+                    <input id="editBeanStock" type="number" step="0.5" min="0" required class="w-full mt-1 bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+                </div>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-[#E4A853] text-[#120B07] font-bold text-xs cursor-pointer">Update in Catalog & MySQL</button>
+        </form>
+    </div>
+
+    <!-- STOCK PROPOSAL MODAL (Approval Pipeline) -->
+    <div id="stockProposalModal" class="hidden fixed inset-0 z-50 bg-black/75 items-center justify-center p-4">
+        <form onsubmit="submitStockProposal(event)" class="glass-panel rounded-2xl max-w-md w-full p-6 space-y-3">
+            <div class="flex justify-between items-center">
+                <h3 class="text-base font-bold text-[#F3C178]">Propose New Stock Lot</h3>
+                <button type="button" onclick="closeStockProposalModal()" class="text-[#CEBBA8] cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <input id="propBeanName" type="text" placeholder="Bean Lot Name" required class="w-full bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+            <input id="propOrigin" type="text" placeholder="Origin Country" required class="w-full bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+            <div class="grid grid-cols-3 gap-2">
+                <select id="propCategory" class="bg-[#130C07] border border-[#3E2618] rounded-xl px-2 py-2 text-xs">
+                    <option value="Fruity & Floral">Fruity & Floral</option>
+                    <option value="Strong & High Caffeine">Strong & High Caffeine</option>
+                    <option value="Stress Relief & Smooth">Stress Relief & Smooth</option>
+                    <option value="Nutty & Chocolatey">Nutty & Chocolatey</option>
+                    <option value="Decaf & Wellness">Decaf & Wellness</option>
+                </select>
+                <select id="propCaffeine" class="bg-[#130C07] border border-[#3E2618] rounded-xl px-2 py-2 text-xs">
+                    <option value="High">High</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Low">Low</option>
+                    <option value="Decaf">Decaf</option>
+                </select>
+                <select id="propRoast" class="bg-[#130C07] border border-[#3E2618] rounded-xl px-2 py-2 text-xs">
+                    <option value="Light">Light</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Dark">Dark</option>
+                    <option value="Espresso">Espresso</option>
+                </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <input id="propPrice" type="number" step="0.5" min="1" placeholder="Price ($/kg)" required class="bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+                <input id="propStockKg" type="number" step="0.5" min="1" placeholder="Batch Qty (kg)" required class="bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-[#E4A853] text-[#120B07] font-bold text-xs cursor-pointer">Submit to Approval Pipeline</button>
+        </form>
+    </div>
+
+    <!-- VENDOR SHIPMENT MODAL -->
+    <div id="vendorShipmentModal" class="hidden fixed inset-0 z-50 bg-black/75 items-center justify-center p-4">
+        <form onsubmit="submitVendorShipment(event)" class="glass-panel rounded-2xl max-w-md w-full p-6 space-y-3">
+            <div class="flex justify-between items-center">
+                <h3 class="text-base font-bold text-[#F3C178]">Log Vendor Shipment</h3>
+                <button type="button" onclick="closeVendorShipmentModal()" class="text-[#CEBBA8] cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <input id="shipVendorName" type="text" value="Vendor" required class="w-full bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+            <input id="shipBeanName" type="text" placeholder="Bean Name" required class="w-full bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+            <input id="shipQtyKg" type="number" step="0.5" min="1" placeholder="Quantity (kg)" required class="w-full bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+            <input id="shipEta" type="text" placeholder="ETA (e.g. Dec 10, 2026)" required class="w-full bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-[#E4A853] text-[#120B07] font-bold text-xs cursor-pointer">Save Shipment</button>
+        </form>
+    </div>
+
+    <!-- ADD TEAM MEMBER MODAL (Admin) -->
+    <div id="addMemberModal" class="hidden fixed inset-0 z-50 bg-black/75 items-center justify-center p-4">
+        <form onsubmit="createTeamMember(event)" class="glass-panel rounded-2xl max-w-md w-full p-6 space-y-3">
+            <div class="flex justify-between items-center">
+                <h3 id="addMemberTitle" class="text-base font-bold text-[#F3C178]">Add Team Member</h3>
+                <button type="button" onclick="closeAddMemberModal()" class="text-[#CEBBA8] cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <input type="hidden" id="newMemberRole">
+            <input id="newMemberName" type="text" placeholder="Full Name" required class="w-full bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+            <input id="newMemberSpecialty" type="text" placeholder="Specialty / Role Scope" required class="w-full bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-[#E4A853] text-[#120B07] font-bold text-xs cursor-pointer">Create Account</button>
+        </form>
+    </div>
+
+    <!-- SLIDE-OVER CHAT DRAWER -->
+    <div id="chatDrawerBackdrop" onclick="closeChatDrawer()" class="hidden fixed inset-0 z-40 bg-black/60"></div>
+    <aside id="chatDrawer" class="hidden fixed top-0 right-0 z-50 h-full w-full max-w-md glass-panel border-l border-[#3E2618] flex-col justify-between p-5">
+        <div class="space-y-3 border-b border-[#2E1C12] pb-3">
+            <div class="flex justify-between items-center">
+                <h3 class="text-sm font-bold text-[#F3C178]">Direct Team & Customer Chat</h3>
+                <button type="button" onclick="closeChatDrawer()" class="text-[#CEBBA8] cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <select id="chatContactSelect" onchange="switchChatContact(this.value)" class="w-full bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs"></select>
+            <p id="chatRecipientSubtitle" class="text-[11px] text-[#CEBBA8]"></p>
+        </div>
+        <div id="chatMessagesBox" class="flex-1 overflow-y-auto py-4 space-y-3 text-xs"></div>
+        <form onsubmit="sendChatMessage(event)" class="flex gap-2 pt-3 border-t border-[#2E1C12]">
+            <input id="chatInput" type="text" placeholder="Type message..." class="flex-1 bg-[#130C07] border border-[#3E2618] rounded-xl px-3 py-2 text-xs">
+            <button type="submit" class="px-4 py-2 rounded-xl bg-[#E4A853] text-[#120B07] text-xs font-bold cursor-pointer">Send</button>
+        </form>
+    </aside>
+
+    <script>
+        const STORAGE_KEY = "aromatique_roastery_db_v4";
+        const API_BASE = "http://localhost:5000/api";
+        let isModalOpen = false;
+        let selectedLoginPortal = null;
+
+        const UNSPLASH_COFFEE_IDS = [
+            "1514432324607-a09d9b4aefdd", "1495474472287-4d71bcdd2085", "1509042239860-f550ce710b93", "1442512595331-e89e73853f31",
+            "1511920170033-f8396924c348", "1559525839-b184a4d698c7", "1497935586351-b67a49e012bf", "1521302080334-4bebac2763a6",
+            "1518057131176-b41249b6c722", "1507133750040-4a8f57021571", "1461023058943-07fcbe16d735", "1572442388796-11668a67e53d"
+        ];
+
+        const COFFEE_IMAGE_POOL = Array.from({ length: 100 }, (_, i) => {
+            const photoId = UNSPLASH_COFFEE_IDS[i % UNSPLASH_COFFEE_IDS.length];
+            const width = 860 + (i % 40) * 5;
+            return `https://images.unsplash.com/photo-${photoId}?auto=format&fit=crop&w=${width}&q=80&lot=${i + 1}`;
+        });
+
+        function handleImgFallback(imgEl, label) {
+            if (imgEl.dataset.fallbackApplied) return;
+            imgEl.dataset.fallbackApplied = "1";
+            const safeLabel = (label || "Coffee Bean").replace(/&/g, "&amp;").replace(/</g, "&lt;");
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+                <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2B180E"/><stop offset="100%" stop-color="#140B07"/></linearGradient></defs>
+                <rect width="800" height="500" fill="url(#g)"/>
+                <text x="400" y="230" text-anchor="middle" fill="#F3C178" font-family="Georgia,serif" font-size="28" font-weight="bold">ROASTERY LOT</text>
+                <text x="400" y="280" text-anchor="middle" fill="#CEBBA8" font-family="sans-serif" font-size="18">${safeLabel}</text>
+            </svg>`;
+            imgEl.src = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+        }
+
+        const DEFAULT_ACCOUNTS = [
+            { id: "CUST-101", name: "Ibtesaam", role: "CUSTOMER", badge: "Customer", email: "ibtesaam@aromatique.coffee", password: "ibtesaam123", specialty: "Customer Account" },
+            { id: "CUST-102", name: "Emaan", role: "CUSTOMER", badge: "Customer", email: "emaan@aromatique.coffee", password: "emaan123", specialty: "Customer Account" },
+            { id: "CUST-103", name: "Mishaal", role: "CUSTOMER", badge: "Customer", email: "mishaal@aromatique.coffee", password: "mishaal123", specialty: "Customer Account" },
+            { id: "CUST-104", name: "Maham", role: "CUSTOMER", badge: "Customer", email: "maham@aromatique.coffee", password: "maham123", specialty: "Customer Account" },
+            { id: "ADM-001", name: "Admin (Minah)", role: "ADMIN", badge: "Admin / Shop Owner", email: "admin@aromatique.coffee", password: "minah123", specialty: "System Governance & Reports" },
+            { id: "MGR-001", name: "Store Manager (Aleena)", role: "STORE_MANAGER", badge: "Store Manager", email: "manager@aromatique.coffee", password: "aleena123", specialty: "Catalog CRUD & Vendor Dispatch" },
+            { id: "ANL-001", name: "Bean Analyst", role: "BEAN_ANALYST", badge: "Bean Analyst", email: "analyst@aromatique.coffee", password: "analyst123", specialty: "Quality Review & Lot Editing" },
+            { id: "VND-001", name: "Vendor", role: "VENDOR", badge: "Vendor", email: "vendor@aromatique.coffee", password: "vendor123", specialty: "Incoming Bean Shipments" },
+            { id: "GUEST-000", name: "Guest", role: "GUEST", badge: "Guest", email: "guest@aromatique.coffee", password: "", specialty: "Public Catalog View (No password)" }
+        ];
+
+        function loadPersistedState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : null;
+            } catch (err) {
+                return null;
+            }
+        }
+
+        const savedData = loadPersistedState();
+        const ACCOUNTS = savedData?.accounts || JSON.parse(JSON.stringify(DEFAULT_ACCOUNTS));
+
+        const state = {
+            currentUser: savedData?.currentUser || { id: "GUEST-000", name: "Guest", role: "GUEST" },
+            beans: savedData?.beans || [],
+            cart: savedData?.cart || [],
+            orders: savedData?.orders || [],
+            proposals: savedData?.proposals || [],
+            shipments: savedData?.shipments || [],
+            activities: savedData?.activities || [],
+            activityFilter: "ALL",
+            activeChatContactId: "MGR-001",
+            threads: savedData?.threads || {},
+            page: 1,
+            pageSize: 6,
+            activeTab: "catalog",
+            activeOpsSubtab: null
+        };
+
+        async function syncApi(endpoint, payload, method = "POST") {
+            try {
+                const opts = { method, headers: { "Content-Type": "application/json" } };
+                if (payload && method !== "DELETE") opts.body = JSON.stringify(payload);
+                const res = await fetch(`${API_BASE}${endpoint}`, opts);
+                if (!res.ok) throw new Error("API returned " + res.status);
+            } catch (err) {
+                console.warn(`MySQL sync error (${method} ${endpoint}):`, err.message);
+            }
+        }
+
+        // Bidirectional SQL -> Frontend Live Sync
+        async function syncStateFromMySQL(showSuccessToast = false) {
+            try {
+                const health = await fetch(`${API_BASE}/health`);
+                if (!health.ok) throw new Error("Health check failed");
+
+                const dbState = await fetch(`${API_BASE}/state`).then(r => r.json());
+                if (dbState.accounts?.length) {
+                    ACCOUNTS.splice(0, ACCOUNTS.length, ...dbState.accounts);
+                }
+                if (Array.isArray(dbState.beans)) {
+                    state.beans = dbState.beans;
+                }
+                if (Array.isArray(dbState.orders)) state.orders = dbState.orders;
+                if (Array.isArray(dbState.proposals)) state.proposals = dbState.proposals;
+                if (Array.isArray(dbState.shipments)) state.shipments = dbState.shipments;
+                if (Array.isArray(dbState.activities)) state.activities = dbState.activities;
+                if (dbState.threads) state.threads = dbState.threads;
+
+                const statusEl = document.getElementById("dbStatusText");
+                if (statusEl) {
+                    statusEl.className = "text-[11px] text-emerald-300 font-semibold";
+                    statusEl.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i>MySQL Live Linked (${state.beans.length} Lots)`;
+                }
+
+                saveState();
+                if (!isModalOpen) {
+                    syncRoleUI();
+                    renderChatMessages();
+                    if (state.activeTab === "orders") renderOrdersTab();
+                }
+                if (showSuccessToast) showToast("Synced latest data from MySQL!");
+            } catch (err) {
+                const statusEl = document.getElementById("dbStatusText");
+                if (statusEl) {
+                    statusEl.className = "text-[11px] text-rose-400 font-semibold";
+                    statusEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1"></i>Offline Mode (Start node server.js)`;
+                }
+            }
+        }
+
+        function manualSqlSync() {
+            syncStateFromMySQL(true);
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    currentUser: state.currentUser,
+                    accounts: ACCOUNTS,
+                    beans: state.beans,
+                    cart: state.cart,
+                    orders: state.orders,
+                    proposals: state.proposals,
+                    shipments: state.shipments,
+                    activities: state.activities,
+                    threads: state.threads
+                }));
+            } catch (err) {}
+        }
+
+        function generateNextBeanId() {
+            const maxNum = state.beans.reduce((max, b) => {
+                const n = parseInt(String(b.id).replace(/\D/g, ""), 10);
+                return !isNaN(n) && n > max ? n : max;
+            }, 100);
+            return `BN-${maxNum + 1}`;
+        }
+
+        function populateOriginDropdown() {
+            const sel = document.getElementById("originFilter");
+            if (!sel) return;
+            const currentVal = sel.value || "ALL";
+            const origins = Array.from(new Set(state.beans.map(b => b.origin))).sort();
+            sel.innerHTML = `<option value="ALL">All Origins (${origins.length})</option>` +
+                origins.map(o => `<option value="${o}" ${o === currentVal ? "selected" : ""}>${o}</option>`).join("");
+        }
+
+        function showToast(msg, iconClass = "fa-solid fa-circle-check text-emerald-400") {
+            const banner = document.getElementById("toastBanner");
+            document.getElementById("toastMessage").textContent = msg;
+            document.getElementById("toastIcon").className = iconClass + " text-lg";
+            banner.classList.remove("hidden");
+            clearTimeout(showToast._timer);
+            showToast._timer = setTimeout(() => banner.classList.add("hidden"), 3200);
+        }
+
+        function logActivity(type, text) {
+            const act = { id: "ACT-" + Date.now(), type, text, time: "Just now" };
+            state.activities.unshift(act);
+            saveState();
+            syncApi("/activities", act);
+            if (state.currentUser.role === "ADMIN") renderAdminActivityFeed();
+        }
+
+        // ============================================================
+        // TWO-STEP ROLE PORTAL & EMAIL LOGIN + IMMEDIATE PAGE RELOAD
+        // ============================================================
+        function openLoginModal() {
+            isModalOpen = true;
+            selectedLoginPortal = null;
+            document.getElementById("roleSelectorStep").classList.remove("hidden");
+            document.getElementById("emailLoginStep").classList.add("hidden");
+            const modal = document.getElementById("loginModal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        function backToRoleSelector() {
+            selectedLoginPortal = null;
+            document.getElementById("roleSelectorStep").classList.remove("hidden");
+            document.getElementById("emailLoginStep").classList.add("hidden");
+        }
+
+        function chooseLoginPortal(portalType) {
+            selectedLoginPortal = portalType;
+            document.getElementById("roleSelectorStep").classList.add("hidden");
+            document.getElementById("emailLoginStep").classList.remove("hidden");
+
+            const filteredAccounts = portalType === "CUSTOMER"
+                ? ACCOUNTS.filter(a => a.role === "CUSTOMER" || a.role === "GUEST")
+                : ACCOUNTS.filter(a => ["ADMIN", "STORE_MANAGER", "BEAN_ANALYST", "VENDOR"].includes(a.role));
+
+            document.getElementById("selectedPortalBadge").textContent = portalType === "CUSTOMER"
+                ? "Portal: Customer / Guest"
+                : "Portal: Shop Owner / Shop Manager & Staff";
+
+            const list = document.getElementById("loginAccountsList");
+            list.innerHTML = filteredAccounts.map(acc => {
+                const isCurrent = state.currentUser.id === acc.id;
+                const isGuest = acc.role === "GUEST";
+                const roleLabel = acc.role === "ADMIN" ? "Shop Owner / Admin" : acc.badge;
+                return `
+                    <tr onclick="autofillLoginEmail('${acc.email}', ${isGuest})" class="cursor-pointer transition-colors ${isCurrent ? 'bg-[#2D1B11]' : 'hover:bg-[#1E120B]'}">
+                        <td class="p-3 font-bold text-[#FBF5EE]">${roleLabel}</td>
+                        <td class="p-3 font-semibold text-[#FBF5EE]">${acc.name}</td>
+                        <td class="p-3 font-mono text-[11px] text-[#E4A853]">${acc.email}</td>
+                        <td class="p-3 text-right">
+                            <button type="button" onclick="event.stopPropagation(); autofillLoginEmail('${acc.email}', ${isGuest})" class="px-3 py-1.5 rounded-xl font-bold text-[11px] cursor-pointer ${isCurrent ? 'bg-emerald-700 text-white' : 'bg-[#2B1A10] hover:bg-[#E4A853] text-[#F3C178] hover:text-[#120B07] border border-[#5A3B26]'}">
+                                ${isCurrent ? 'Active' : 'Use Email'}
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+
+            document.getElementById("loginIdentifierInput").value = "";
+            document.getElementById("loginPasswordInput").value = "";
+        }
+
+        function autofillLoginEmail(email, isGuest) {
+            const emailInput = document.getElementById("loginIdentifierInput");
+            const passInput = document.getElementById("loginPasswordInput");
+            emailInput.value = email;
+            passInput.value = "";
+            if (isGuest) {
+                passInput.placeholder = "No password needed for Guest — click Sign In";
+            } else {
+                passInput.placeholder = "Enter password for " + email;
+                passInput.focus();
+            }
+        }
+
+        function handleCredentialLogin(e) {
+            e.preventDefault();
+            const ident = (document.getElementById("loginIdentifierInput").value || "").trim().toLowerCase();
+            const pass = (document.getElementById("loginPasswordInput").value || "").trim();
+            const found = ACCOUNTS.find(a => a.email.toLowerCase() === ident);
+            if (!found) {
+                showToast("Account not found. Please check your Email.", "fa-solid fa-triangle-exclamation text-amber-400");
+                return;
+            }
+            if (found.role !== "GUEST") {
+                if (!pass || found.password !== pass) {
+                    showToast("Invalid password for " + found.name, "fa-solid fa-triangle-exclamation text-rose-400");
+                    return;
+                }
+            }
+            selectRoleAccount(found.id);
+        }
+
+        function closeLoginModal() {
+            isModalOpen = false;
+            const modal = document.getElementById("loginModal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        }
+
+        // Immediately save role and refresh page so the entire view resets cleanly
+        function selectRoleAccount(accountId) {
+            const found = ACCOUNTS.find(a => a.id === accountId);
+            if (!found) return;
+            state.currentUser = { id: found.id, name: found.name, role: found.role };
+            saveState();
+            window.location.reload();
+        }
+
+        function logoutUser() {
+            state.currentUser = { id: "GUEST-000", name: "Guest", role: "GUEST" };
+            saveState();
+            window.location.reload();
+        }
+
+        // ============================================================
+        // STRICT ROLE-BASED UI VISIBILITY
+        // ============================================================
+        function syncRoleUI() {
+            const role = state.currentUser.role;
+            document.getElementById("currentUserName").textContent = state.currentUser.name;
+            document.getElementById("currentUserRole").textContent = `Role: ${role}`;
+            document.getElementById("logoutBtn").classList.toggle("hidden", (role === "GUEST" || state.currentUser.id === "GUEST-000"));
+
+            const isStaff = ["ADMIN", "STORE_MANAGER", "BEAN_ANALYST", "VENDOR"].includes(role);
+            const isCustomer = role === "CUSTOMER";
+            const isAdmin = role === "ADMIN";
+            const isLoggedIn = role !== "GUEST" && state.currentUser.id !== "GUEST-000";
+
+            // Customers see Catalog + Orders & Cart ONLY (no SQL/DB Architecture, no Operations)
+            document.getElementById("tab-orders").classList.toggle("hidden", !isCustomer);
+            // Staff see Catalog + Operations Workspace
+            document.getElementById("tab-operations").classList.toggle("hidden", !isStaff);
+            // DB Architecture (SQL, Schemas, 3NF Normalization) visible ONLY to ADMIN
+            document.getElementById("tab-database").classList.toggle("hidden", !isAdmin);
+            // Direct Chat visible to logged-in users
+            document.getElementById("headerChatBtn").classList.toggle("hidden", !isLoggedIn);
+            document.getElementById("headerChatBtn").classList.toggle("flex", isLoggedIn);
+
+            if (!isAdmin && state.activeTab === "database") switchTab("catalog");
+            if (isStaff && state.activeTab === "orders") switchTab("catalog");
+            if (!isStaff && state.activeTab === "operations") switchTab("catalog");
+
+            if (isStaff) renderOperationsWorkspace();
+            populateOriginDropdown();
+            renderStats();
+            filterAndRenderCatalog();
+        }
+
+        function switchTab(tabName) {
+            state.activeTab = tabName;
+            ["catalog", "orders", "operations", "database"].forEach(t => {
+                const sec = document.getElementById(`section-${t}`);
+                const btn = document.getElementById(`tab-${t}`);
+                if (sec) sec.classList.toggle("hidden", t !== tabName);
+                if (btn) {
+                    if (t === tabName) {
+                        btn.className = "tab-btn px-4 py-2.5 rounded-xl text-sm font-bold bg-[#E4A853] text-[#120B07] transition-all cursor-pointer shadow-md";
+                    } else {
+                        btn.className = "tab-btn px-4 py-2.5 rounded-xl text-sm font-bold bg-[#24160E] text-[#CEBBA8] hover:bg-[#321F14] hover:text-[#FBF5EE] transition-all border border-[#3E2618] cursor-pointer" + (btn.classList.contains("hidden") ? " hidden" : "");
+                    }
+                }
+            });
+
+            if (tabName === "orders") renderOrdersTab();
+            if (tabName === "operations") renderOperationsWorkspace();
+        }
+
+        function switchDbSubtab(sub) {
+            ["erd", "norm", "sql"].forEach(k => {
+                document.getElementById(`db-panel-${k}`).classList.toggle("hidden", k !== sub);
+                const btn = document.getElementById(`db-sub-${k}`);
+                btn.className = k === sub
+                    ? "px-3.5 py-2 rounded-xl text-xs font-bold bg-[#E4A853] text-[#120B07] cursor-pointer"
+                    : "px-3.5 py-2 rounded-xl text-xs font-bold bg-[#24160E] text-[#CEBBA8] border border-[#3E2618] cursor-pointer";
+            });
+        }
+
+        function getFilteredBeans() {
+            const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+            const origin = document.getElementById("originFilter").value;
+            const cat = document.getElementById("categoryFilter").value;
+            const caf = document.getElementById("caffeineFilter").value;
+            const roast = document.getElementById("roastFilter").value;
+            const sort = document.getElementById("sortFilter").value;
+
+            let list = state.beans.filter(b => {
+                const matchQ = !q ||
+                    b.id.toLowerCase().includes(q) ||
+                    b.name.toLowerCase().includes(q) ||
+                    b.origin.toLowerCase().includes(q) ||
+                    b.roast.toLowerCase().includes(q) ||
+                    b.caffeine.toLowerCase().includes(q) ||
+                    (b.notes || "").toLowerCase().includes(q);
+                const matchOrigin = origin === "ALL" || b.origin === origin;
+                const matchCat = cat === "ALL" || b.category === cat;
+                const matchCaf = caf === "ALL" || b.caffeine === caf;
+                const matchRoast = roast === "ALL" || b.roast === roast;
+                return matchQ && matchOrigin && matchCat && matchCaf && matchRoast;
+            });
+
+            const cafRank = { "High": 3, "Medium": 2, "Low": 1, "Decaf": 0 };
+            if (sort === "CAFFEINE_DESC") list.sort((a, b) => (cafRank[b.caffeine] || 0) - (cafRank[a.caffeine] || 0));
+            if (sort === "PRICE_ASC") list.sort((a, b) => a.price - b.price);
+            if (sort === "PRICE_DESC") list.sort((a, b) => b.price - a.price);
+            if (sort === "STOCK_DESC") list.sort((a, b) => b.stock - a.stock);
+            return list;
+        }
+
+        function filterAndRenderCatalog() {
+            const filtered = getFilteredBeans();
+            const totalPages = Math.max(1, Math.ceil(filtered.length / state.pageSize));
+            if (state.page > totalPages) state.page = totalPages;
+
+            const start = (state.page - 1) * state.pageSize;
+            const slice = filtered.slice(start, start + state.pageSize);
+            const grid = document.getElementById("coffeeGrid");
+            const isCustomer = state.currentUser.role === "CUSTOMER";
+
+            if (slice.length === 0) {
+                grid.innerHTML = `<div class="col-span-full glass-panel rounded-2xl p-8 text-center text-sm text-[#CEBBA8]">No coffee bean lots match your filters.</div>`;
+            } else {
+                grid.innerHTML = slice.map(bean => `
+                    <article class="coffee-card rounded-2xl overflow-hidden flex flex-col justify-between">
+                        <div>
+                            <div class="h-44 w-full overflow-hidden bg-[#120B07] relative">
+                                <img src="${bean.image}" alt="${bean.name}" loading="lazy" onerror="handleImgFallback(this, '${bean.name.replace(/'/g, "")}')" class="w-full h-full object-cover">
+                                <span class="absolute top-3 left-3 bg-[#120B07]/90 text-[#F3C178] border border-[#4E3221] text-[10px] font-bold px-2.5 py-1 rounded-full">${bean.caffeine} Caffeine</span>
+                                <span class="absolute top-3 right-3 bg-[#120B07]/90 text-[#FBF5EE] border border-[#4E3221] text-[10px] font-semibold px-2.5 py-1 rounded-full">${bean.roast}</span>
+                            </div>
+                            <div class="p-5 space-y-2.5">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div>
+                                        <span class="text-[11px] uppercase tracking-wider text-[#E4A853] font-semibold">${bean.id} • ${bean.origin} • ${bean.category}</span>
+                                        <h3 class="text-xl font-bold text-[#FBF5EE] leading-snug mt-0.5">${bean.name}</h3>
+                                    </div>
+                                    <div class="text-right shrink-0">
+                                        <span class="text-lg font-bold text-[#F3C178]">$${Number(bean.price).toFixed(2)}</span>
+                                        <span class="text-[11px] text-[#B7A18C] block">/ kg</span>
+                                    </div>
+                                </div>
+                                <p class="text-xs text-[#CEBBA8]"><i class="fa-solid fa-mug-hot text-[#E4A853] mr-1.5"></i>${bean.notes || "Specialty roasted lot"}</p>
+                            </div>
+                        </div>
+                        <div class="px-5 pb-5 pt-2 flex items-center justify-between border-t border-[#2E1C12]">
+                            <span class="text-xs ${bean.stock > 10 ? 'text-emerald-300' : 'text-amber-300'} font-semibold">
+                                ${bean.stock} kg available
+                            </span>
+                            ${isCustomer
+                                ? `<button type="button" onclick="openCustomizeModal('${bean.id}')" class="bg-gradient-to-r from-[#F3C178] to-[#D4833B] hover:from-[#FAD293] hover:to-[#E4954B] text-[#120B07] px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer">
+                                    <i class="fa-solid fa-cart-plus mr-1"></i> Customize & Add
+                                   </button>`
+                                : `<span class="text-[11px] text-[#9E8874]">${state.currentUser.role === 'GUEST' ? 'Login as Customer to order' : 'Staff View'}</span>`
+                            }
+                        </div>
+                    </article>
+                `).join("");
+            }
+
+            document.getElementById("paginationInfo").textContent = `Showing ${slice.length} of ${filtered.length} matching lots`;
+            const jumpSel = document.getElementById("pageJumpSelect");
+            if (jumpSel) {
+                jumpSel.innerHTML = Array.from({ length: totalPages }, (_, idx) => {
+                    const p = idx + 1;
+                    return `<option value="${p}" ${p === state.page ? "selected" : ""}>Page ${p} of ${totalPages}</option>`;
+                }).join("");
+            }
+            document.getElementById("btnPrevPage").disabled = state.page <= 1;
+            document.getElementById("btnNextPage").disabled = state.page >= totalPages;
+        }
+
+        function changePageSize(newSize) {
+            state.pageSize = parseInt(newSize, 10) || 6;
+            state.page = 1;
+            filterAndRenderCatalog();
+        }
+
+        function jumpToPage(pageNum) {
+            state.page = parseInt(pageNum, 10) || 1;
+            filterAndRenderCatalog();
+        }
+
+        function prevPage() {
+            if (state.page > 1) { state.page--; filterAndRenderCatalog(); }
+        }
+
+        function nextPage() {
+            const totalPages = Math.max(1, Math.ceil(getFilteredBeans().length / state.pageSize));
+            if (state.page < totalPages) { state.page++; filterAndRenderCatalog(); }
+        }
+
+        function renderStats() {
+            const totalStock = state.beans.reduce((s, b) => s + Number(b.stock || 0), 0);
+            const totalSold = state.beans.reduce((s, b) => s + Number(b.sold || 0), 0);
+            const cartKg = state.cart.reduce((s, c) => s + Number(c.qtyKg || 0), 0);
+
+            document.getElementById("statTotalBeans").textContent = state.beans.length;
+            document.getElementById("beanCountBadge").textContent = state.beans.length;
+            document.getElementById("statTotalStock").textContent = `${totalStock.toFixed(1)} kg`;
+            document.getElementById("cartCountBadge").textContent = `${cartKg.toFixed(1)} kg`;
+
+            if (state.currentUser.role === "CUSTOMER" || state.currentUser.role === "GUEST") {
+                document.getElementById("statThirdLabel").textContent = "Roastery Quality";
+                document.getElementById("statThirdValue").textContent = "100% Specialty Arabica & Robusta";
+                document.getElementById("statFourthLabel").textContent = state.currentUser.role === "CUSTOMER" ? "In My Cart" : "Total Sold";
+                document.getElementById("statCartCount").textContent = state.currentUser.role === "CUSTOMER" ? `${cartKg.toFixed(1)} kg` : `${totalSold.toFixed(1)} kg`;
+            } else {
+                document.getElementById("statThirdLabel").textContent = "Approval Pipeline";
+                document.getElementById("statThirdValue").textContent = "Analyst → Manager → Vendor";
+                document.getElementById("statFourthLabel").textContent = "Total Sold";
+                document.getElementById("statCartCount").textContent = `${totalSold.toFixed(1)} kg`;
+            }
+        }
+
+        // Customer Cart & Checkout
+        function openCustomizeModal(beanId) {
+            const bean = state.beans.find(b => b.id === beanId);
+            if (!bean) return;
+            isModalOpen = true;
+            document.getElementById("customBeanId").value = bean.id;
+            document.getElementById("customModalTitle").textContent = bean.name;
+            document.getElementById("customModalMeta").textContent = `${bean.origin} • $${bean.price}/kg • ${bean.stock} kg in stock`;
+            document.getElementById("customQtyKg").value = "1";
+            document.getElementById("customCaffeinePref").value = "Standard Lot Strength";
+            document.getElementById("customAllergyNote").value = "";
+            const m = document.getElementById("customizeModal");
+            m.classList.remove("hidden");
+            m.classList.add("flex");
+        }
+
+        function closeCustomizeModal() {
+            isModalOpen = false;
+            const m = document.getElementById("customizeModal");
+            m.classList.add("hidden");
+            m.classList.remove("flex");
+        }
+
+        function confirmAddToCart(e) {
+            e.preventDefault();
+            const beanId = document.getElementById("customBeanId").value;
+            const bean = state.beans.find(b => b.id === beanId);
+            const qtyKg = parseFloat(document.getElementById("customQtyKg").value);
+            const caffeinePref = document.getElementById("customCaffeinePref").value;
+            const allergyNote = document.getElementById("customAllergyNote").value.trim() || "None";
+
+            if (!bean || isNaN(qtyKg) || qtyKg <= 0) return;
+            if (qtyKg > bean.stock) {
+                showToast(`Only ${bean.stock} kg available for ${bean.name}.`, "fa-solid fa-triangle-exclamation text-amber-400");
+                return;
+            }
+
+            state.cart.push({
+                cartItemId: "CI-" + Date.now(),
+                beanId: bean.id,
+                name: bean.name,
+                pricePerKg: bean.price,
+                qtyKg,
+                caffeinePref,
+                allergyNote,
+                image: bean.image
+            });
+            saveState();
+            closeCustomizeModal();
+            renderStats();
+            showToast(`Added ${qtyKg} kg of ${bean.name} to cart.`);
+        }
+
+        function removeCartItem(cartItemId) {
+            state.cart = state.cart.filter(i => i.cartItemId !== cartItemId);
+            saveState();
+            renderStats();
+            renderOrdersTab();
+        }
+
+        function clearCart() {
+            state.cart = [];
+            saveState();
+            renderStats();
+            renderOrdersTab();
+            showToast("Cart cleared.");
+        }
+
+        async function checkoutOrder() {
+            if (state.cart.length === 0) {
+                showToast("Your cart is empty.", "fa-solid fa-circle-info text-sky-400");
+                return;
+            }
+            let subtotal = 0;
+            const itemsSnapshot = [];
+            for (const item of state.cart) {
+                const bean = state.beans.find(b => b.id === item.beanId);
+                if (!bean || item.qtyKg > bean.stock) {
+                    showToast(`Insufficient stock for ${item.name}.`, "fa-solid fa-triangle-exclamation text-amber-400");
+                    return;
+                }
+                bean.stock = Number((bean.stock - item.qtyKg).toFixed(2));
+                bean.sold = Number((bean.sold + item.qtyKg).toFixed(2));
+                const lineTotal = item.qtyKg * item.pricePerKg;
+                subtotal += lineTotal;
+                itemsSnapshot.push({ ...item, lineTotal });
+            }
+
+            const shipping = subtotal >= 60 ? 0 : 6.5;
+            const orderId = "ORD-" + Math.floor(1000 + Math.random() * 9000);
+            const total = subtotal + shipping;
+            const newOrder = {
+                id: orderId,
+                customer: state.currentUser.name,
+                customerId: state.currentUser.id,
+                date: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+                total,
+                items: itemsSnapshot
+            };
+
+            state.orders.unshift(newOrder);
+            state.cart = [];
+            saveState();
+            await syncApi("/orders", newOrder);
+            logActivity("ORDER", `New order ${orderId} ($${total.toFixed(2)}) placed by ${state.currentUser.name}.`);
+            renderStats();
+            renderOrdersTab();
+            filterAndRenderCatalog();
+            showToast(`Order ${orderId} placed & synced to MySQL!`);
+        }
+
+        function renderOrdersTab() {
+            const listEl = document.getElementById("cartItemsList");
+            if (state.cart.length === 0) {
+                listEl.innerHTML = `<p class="text-[#B7A18C] text-sm py-4">Your cart is empty. Add beans from the Catalog tab.</p>`;
+            } else {
+                listEl.innerHTML = state.cart.map(item => `
+                    <div class="pt-4 first:pt-0 flex items-center justify-between gap-4">
+                        <div class="flex items-center gap-3.5">
+                            <img src="${item.image}" alt="${item.name}" onerror="handleImgFallback(this, '${item.name.replace(/'/g, "")}')" class="w-14 h-14 rounded-xl object-cover border border-[#3E2618]">
+                            <div>
+                                <p class="font-bold text-sm text-[#FBF5EE]">${item.name} <span class="text-[#F3C178]">(${item.qtyKg} kg)</span></p>
+                                <p class="text-[11px] text-[#CEBBA8]">Caffeine: <span class="text-amber-300">${item.caffeinePref}</span> • Note: <span class="text-emerald-300">${item.allergyNote}</span></p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="font-bold text-sm text-[#F3C178]">$${(item.qtyKg * item.pricePerKg).toFixed(2)}</span>
+                            <button type="button" onclick="removeCartItem('${item.cartItemId}')" class="text-rose-400 hover:text-rose-300 text-xs cursor-pointer"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    </div>
+                `).join("");
+            }
+
+            const subtotal = state.cart.reduce((s, i) => s + i.qtyKg * i.pricePerKg, 0);
+            const shipping = subtotal === 0 || subtotal >= 60 ? 0 : 6.5;
+            document.getElementById("cartSubtotal").textContent = `$${subtotal.toFixed(2)}`;
+            document.getElementById("cartShipping").textContent = `$${shipping.toFixed(2)}`;
+            document.getElementById("cartTotal").textContent = `$${(subtotal + shipping).toFixed(2)}`;
+
+            const histEl = document.getElementById("orderHistoryList");
+            const myOrders = state.orders.filter(o => o.customer === state.currentUser.name);
+            document.getElementById("orderHistoryCount").textContent = `${myOrders.length} Orders`;
+            histEl.innerHTML = myOrders.length === 0 ? `<p class="text-[#B7A18C] text-xs">No orders placed yet for ${state.currentUser.name}.</p>` : myOrders.map(o => `
+                <div class="bg-[#130C07] border border-[#3E2618] rounded-xl p-4 space-y-2">
+                    <div class="flex flex-wrap justify-between items-center gap-2">
+                        <span class="font-bold text-[#F3C178]">${o.id}</span>
+                        <span class="text-xs text-[#CEBBA8]">${o.date}</span>
+                        <span class="font-bold text-emerald-300">$${o.total.toFixed(2)}</span>
+                    </div>
+                    <div class="text-xs text-[#CEBBA8] space-y-1">
+                        ${o.items.map(it => `<div>• ${it.name} (${it.qtyKg} kg) — <em>${it.caffeinePref}</em> | Note: <em>${it.allergyNote}</em></div>`).join("")}
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        // ============================================================
+        // OPERATIONS WORKSPACE (Distinct, Clean Role Views)
+        // ============================================================
+        function renderOperationsWorkspace() {
+            const role = state.currentUser.role;
+            const isAdmin = role === "ADMIN";
+            const isManager = role === "STORE_MANAGER";
+            const isAnalyst = role === "BEAN_ANALYST";
+            const isVendor = role === "VENDOR";
+
+            // Admin Command Deck visible ONLY to Admin
+            document.getElementById("adminCommandDeck").classList.toggle("hidden", !isAdmin);
+            if (isAdmin) {
+                renderAdminProfilesGrid();
+                renderAdminActivityFeed();
+            }
+
+            // Action Buttons per Role
+            document.getElementById("btnGenerateMonthlyReport").classList.toggle("hidden", !isAdmin);
+            document.getElementById("btnProposeStock").classList.toggle("hidden", !(isAdmin || isManager || isAnalyst));
+            document.getElementById("btnLogShipment").classList.toggle("hidden", !(isAdmin || isManager || isVendor));
+
+            const roleDescriptions = {
+                ADMIN: "Full Roastery Governance, Monthly Visual Reports, SQL Architecture & Team Approvals",
+                STORE_MANAGER: "Store Inventory Ledger, Catalog CRUD, Approval Dispatch & Vendor Shipments",
+                BEAN_ANALYST: "Bean Quality Verification, Approval Pipeline & Catalog Lot Management",
+                VENDOR: "Incoming Purchase Dispatches & Shipment Delivery Tracking"
+            };
+            document.getElementById("opsActiveRoleBanner").textContent = `Active Role: ${state.currentUser.name} (${role})`;
+            document.getElementById("opsRoleSubtitle").textContent = roleDescriptions[role] || "Operations Workspace";
+
+            const availableKg = state.beans.reduce((s, b) => s + Number(b.stock || 0), 0);
+            const soldKg = state.beans.reduce((s, b) => s + Number(b.sold || 0), 0);
+            const revenue = state.beans.reduce((s, b) => s + Number(b.sold || 0) * Number(b.price || 0), 0);
+            const pendingApprovals = state.proposals.filter(p => !p.published).length;
+
+            document.getElementById("opsAvailableKg").textContent = `${availableKg.toFixed(1)} kg`;
+            document.getElementById("opsSoldKg").textContent = `${soldKg.toFixed(1)} kg`;
+            document.getElementById("opsPendingApprovalsCount").textContent = `${pendingApprovals} Requests`;
+            document.getElementById("opsSalesRevenue").textContent = `$${revenue.toFixed(2)}`;
+
+            // Build strictly role-appropriate subtabs (no duplicate clutter across roles)
+            const subtabs = [];
+            if (isAdmin || isManager) {
+                subtabs.push({ id: "organizer", label: "Stock & Sales Ledger" });
+            }
+            if (isAnalyst || isManager || isAdmin) {
+                subtabs.push({ id: "approvals", label: "Approval Pipeline (Analyst → Manager → Vendor)" });
+            }
+            // Edit & Delete available to all 3: Admin, Store Manager, Bean Analyst
+            if (isAdmin || isManager || isAnalyst) {
+                subtabs.push({ id: "crud", label: "Catalog Inventory (Create / Edit / Delete)" });
+            }
+            if (isVendor || isManager || isAdmin) {
+                subtabs.push({ id: "vendors", label: "Vendors & Shipments" });
+            }
+            subtabs.push({ id: "messages", label: "Direct Messages" });
+
+            if (!state.activeOpsSubtab || !subtabs.some(s => s.id === state.activeOpsSubtab)) {
+                state.activeOpsSubtab = subtabs[0].id;
+            }
+
+            document.getElementById("opsSubtabsBar").innerHTML = subtabs.map(s => `
+                <button type="button" onclick="switchOpsSubtab('${s.id}')" class="px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer ${state.activeOpsSubtab === s.id ? 'bg-[#E4A853] text-[#120B07]' : 'bg-[#24160E] text-[#CEBBA8] border border-[#3E2618]'}">${s.label}</button>
+            `).join("");
+
+            ["organizer", "approvals", "crud", "vendors", "messages"].forEach(id => {
+                document.getElementById(`ops-subtab-${id}`).classList.toggle("hidden", state.activeOpsSubtab !== id);
+            });
+            if (state.activeOpsSubtab === "messages") renderInlineMessagesPanel();
+
+            if (isAdmin || isManager) renderLedgerTable();
+            if (isAnalyst || isManager || isAdmin) {
+                renderApprovalsTable();
+                renderAdminTable();
+            }
+            if (isVendor || isManager || isAdmin) renderVendorShipmentsTable();
+        }
+
+        function switchOpsSubtab(subId) {
+            state.activeOpsSubtab = subId;
+            renderOperationsWorkspace();
+        }
+
+        // ============================================================
+        // ADMIN MONTHLY REPORT GENERATOR (Graphs + Send to Store Manager)
+        // ============================================================
+        function openMonthlyReportModal() {
+            isModalOpen = true;
+            const totalStock = state.beans.reduce((s, b) => s + Number(b.stock || 0), 0);
+            const totalSold = state.beans.reduce((s, b) => s + Number(b.sold || 0), 0);
+            const totalRevenue = state.beans.reduce((s, b) => s + Number(b.sold || 0) * Number(b.price || 0), 0);
+            const incomingKg = state.shipments.filter(s => s.status !== "Received").reduce((s, x) => s + Number(x.qtyKg || 0), 0);
+
+            const monthLabel = new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" });
+            document.getElementById("reportMonthSubtitle").textContent = `Report Period: ${monthLabel} • Live MySQL Snapshot`;
+            document.getElementById("repTotalStock").textContent = `${totalStock.toFixed(1)} kg`;
+            document.getElementById("repTotalSold").textContent = `${totalSold.toFixed(1)} kg`;
+            document.getElementById("repIncomingKg").textContent = `${incomingKg.toFixed(1)} kg`;
+            document.getElementById("repTotalRevenue").textContent = `$${totalRevenue.toFixed(2)}`;
+
+            // Graph 1: Stock vs Sold by Category
+            const categories = ["Fruity & Floral", "Strong & High Caffeine", "Stress Relief & Smooth", "Nutty & Chocolatey", "Decaf & Wellness"];
+            const catStats = categories.map(cat => {
+                const items = state.beans.filter(b => b.category === cat);
+                const stock = items.reduce((s, b) => s + Number(b.stock || 0), 0);
+                const sold = items.reduce((s, b) => s + Number(b.sold || 0), 0);
+                return { cat, stock, sold };
+            });
+            const maxCatVal = Math.max(1, ...catStats.map(c => Math.max(c.stock, c.sold)));
+
+            document.getElementById("reportCategoryChart").innerHTML = catStats.map(c => {
+                const stockPct = Math.round((c.stock / maxCatVal) * 100);
+                const soldPct = Math.round((c.sold / maxCatVal) * 100);
+                return `
+                    <div class="space-y-1">
+                        <div class="flex justify-between text-[11px]">
+                            <span class="font-semibold text-[#FBF5EE]">${c.cat}</span>
+                            <span class="text-[#CEBBA8]">Stock: <strong class="text-emerald-300">${c.stock.toFixed(0)}kg</strong> | Sold: <strong class="text-[#F3C178]">${c.sold.toFixed(0)}kg</strong></span>
+                        </div>
+                        <div class="w-full h-2 bg-[#24160E] rounded-full overflow-hidden flex">
+                            <div style="width:${stockPct}%" class="bg-emerald-500 h-full"></div>
+                        </div>
+                        <div class="w-full h-1.5 bg-[#24160E] rounded-full overflow-hidden flex">
+                            <div style="width:${soldPct}%" class="bg-[#E4A853] h-full"></div>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            // Graph 2: Top 5 Selling Lots
+            const topLots = [...state.beans].sort((a, b) => Number(b.sold) - Number(a.sold)).slice(0, 5);
+            const maxLotSold = Math.max(1, ...topLots.map(l => Number(l.sold || 0)));
+
+            document.getElementById("reportTopLotsChart").innerHTML = topLots.map(l => {
+                const pct = Math.round((Number(l.sold) / maxLotSold) * 100);
+                return `
+                    <div class="space-y-1">
+                        <div class="flex justify-between text-[11px]">
+                            <span class="font-semibold text-[#FBF5EE]">${l.name} (${l.id})</span>
+                            <span class="text-[#F3C178] font-bold">${l.sold} kg sold ($${(Number(l.sold) * Number(l.price)).toFixed(0)})</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-[#24160E] rounded-full overflow-hidden">
+                            <div style="width:${pct}%" class="bg-gradient-to-r from-[#F3C178] to-[#D4833B] h-full rounded-full"></div>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            document.getElementById("reportAdminNote").value = "";
+            const modal = document.getElementById("monthlyReportModal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        function closeMonthlyReportModal() {
+            isModalOpen = false;
+            const modal = document.getElementById("monthlyReportModal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        }
+
+        async function sendMonthlyReportToManager() {
+            const totalStock = state.beans.reduce((s, b) => s + Number(b.stock || 0), 0).toFixed(1);
+            const totalSold = state.beans.reduce((s, b) => s + Number(b.sold || 0), 0).toFixed(1);
+            const totalRevenue = state.beans.reduce((s, b) => s + Number(b.sold || 0) * Number(b.price || 0), 0).toFixed(2);
+            const incomingKg = state.shipments.filter(s => s.status !== "Received").reduce((s, x) => s + Number(x.qtyKg || 0), 0).toFixed(1);
+            const note = document.getElementById("reportAdminNote").value.trim();
+
+            const manager = ACCOUNTS.find(a => a.role === "STORE_MANAGER");
+            if (!manager) {
+                showToast("No Store Manager account found.", "fa-solid fa-triangle-exclamation text-amber-400");
+                return;
+            }
+
+            const monthLabel = new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" });
+            const reportText = `📊 MONTHLY STOCK & SALES REPORT (${monthLabel}) — Total Lots: ${state.beans.length} | Available Stock: ${totalStock} kg | Sold This Month: ${totalSold} kg | Incoming Shipments: ${incomingKg} kg | Total Revenue: $${totalRevenue}${note ? ` | Admin Note: ${note}` : ""}`;
+
+            const tKey = getThreadKey(state.currentUser.id, manager.id);
+            if (!state.threads[tKey]) state.threads[tKey] = [];
+            const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const msgObj = { sender: state.currentUser.id, senderName: state.currentUser.name, text: reportText, time: now };
+            state.threads[tKey].push(msgObj);
+            saveState();
+
+            await syncApi("/messages", { threadKey: tKey, ...msgObj });
+            logActivity("MESSAGE", `Admin generated & sent Monthly Stock Report (${monthLabel}) to ${manager.name}.`);
+            closeMonthlyReportModal();
+            updateUnreadBadge();
+            showToast(`Monthly Report generated & sent to ${manager.name}!`);
+        }
+
+        function renderAdminProfilesGrid() {
+            const members = ACCOUNTS.filter(a => a.role !== "ADMIN" && a.role !== "GUEST");
+            document.getElementById("adminProfilesGrid").innerHTML = members.map(m => `
+                <div class="bg-[#1B100A] border border-[#3E2618] rounded-xl p-3.5 flex items-center justify-between gap-2">
+                    <div>
+                        <div class="font-bold text-[#FBF5EE]">${m.name}</div>
+                        <div class="text-[11px] text-[#E4A853]">${m.badge}</div>
+                        <div class="text-[11px] text-[#CEBBA8] mt-0.5">${m.specialty}</div>
+                    </div>
+                    <button type="button" onclick="openChatDrawer('${m.id}')" class="bg-[#2D1B11] hover:bg-[#3E2517] text-[#F3C178] border border-[#5A3B26] px-3 py-2 rounded-xl text-xs font-bold cursor-pointer shrink-0">
+                        <i class="fa-solid fa-comment-dots mr-1"></i> Message
+                    </button>
+                </div>
+            `).join("");
+        }
+
+        function setActivityFilter(type) {
+            state.activityFilter = type;
+            document.querySelectorAll(".act-filter-btn").forEach(btn => {
+                const active = btn.dataset.actFilter === type;
+                btn.className = active
+                    ? "act-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-[#E4A853] text-[#120B07] cursor-pointer"
+                    : "act-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#24160E] text-[#CEBBA8] border border-[#3E2618] cursor-pointer";
+            });
+            renderAdminActivityFeed();
+        }
+
+        function renderAdminActivityFeed() {
+            const filtered = state.activityFilter === "ALL"
+                ? state.activities
+                : state.activities.filter(a => a.type === state.activityFilter);
+
+            const badgeColor = {
+                ORDER: "text-emerald-300 bg-emerald-950/70 border-emerald-700/50",
+                USER: "text-sky-300 bg-sky-950/70 border-sky-700/50",
+                INVENTORY: "text-amber-300 bg-amber-950/70 border-amber-700/50",
+                MESSAGE: "text-purple-300 bg-purple-950/70 border-purple-700/50"
+            };
+
+            document.getElementById("adminActivityList").innerHTML = filtered.length === 0
+                ? `<p class="text-[#B7A18C] py-3">No activity logs in this filter.</p>`
+                : filtered.map(act => `
+                    <div class="bg-[#1B100A] border border-[#2E1C12] rounded-xl p-3 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5">
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeColor[act.type] || 'text-[#F3C178] border-[#4E3221]'}">${act.type}</span>
+                            <span class="text-[#FBF5EE]">${act.text}</span>
+                        </div>
+                        <span class="text-[11px] text-[#9E8874] shrink-0">${act.time}</span>
+                    </div>
+                `).join("");
+        }
+
+        function renderLedgerTable() {
+            document.getElementById("ledgerLotCount").textContent = `${state.beans.length} Bean Lots`;
+            document.getElementById("stockCatalogBody").innerHTML = state.beans.map(b => `
+                <tr>
+                    <td class="p-3 font-semibold">${b.name} <span class="text-xs text-[#9E8874]">(${b.id})</span></td>
+                    <td class="p-3 text-xs text-[#CEBBA8]">${b.category}</td>
+                    <td class="p-3 text-xs font-bold text-[#F3C178]">${b.caffeine}</td>
+                    <td class="p-3 text-emerald-300 font-semibold">${b.stock} kg</td>
+                    <td class="p-3">${b.sold} kg</td>
+                    <td class="p-3 text-sky-300">${b.incoming || 0} kg</td>
+                    <td class="p-3 font-semibold text-[#F3C178]">$${(Number(b.sold) * Number(b.price)).toFixed(2)}</td>
+                    <td class="p-3"><span class="text-[11px] px-2.5 py-1 rounded-full ${b.stock > 10 ? 'bg-emerald-950 text-emerald-300' : 'bg-amber-950 text-amber-300'}">${b.stock > 10 ? 'Healthy' : 'Low Stock'}</span></td>
+                </tr>
+            `).join("");
+        }
+
+        // ============================================================
+        // WORKFLOW: Bean Analyst -> Store Manager -> Vendor
+        // ============================================================
+        function openStockProposalModal() {
+            isModalOpen = true;
+            const m = document.getElementById("stockProposalModal");
+            m.classList.remove("hidden");
+            m.classList.add("flex");
+        }
+
+        function closeStockProposalModal() {
+            isModalOpen = false;
+            const m = document.getElementById("stockProposalModal");
+            m.classList.add("hidden");
+            m.classList.remove("flex");
+        }
+
+        async function submitStockProposal(e) {
+            e.preventDefault();
+            const uniqueImg = COFFEE_IMAGE_POOL[state.beans.length % COFFEE_IMAGE_POOL.length];
+            const req = {
+                id: "REQ-" + Math.floor(300 + Math.random() * 700),
+                name: document.getElementById("propBeanName").value.trim(),
+                origin: document.getElementById("propOrigin").value.trim(),
+                category: document.getElementById("propCategory").value,
+                caffeine: document.getElementById("propCaffeine").value,
+                roast: document.getElementById("propRoast").value,
+                price: parseFloat(document.getElementById("propPrice").value),
+                stockKg: parseFloat(document.getElementById("propStockKg").value),
+                submittedBy: state.currentUser.name,
+                analystApproved: state.currentUser.role === "BEAN_ANALYST",
+                managerApproved: false,
+                sentToVendor: false,
+                adminApproved: false,
+                published: false,
+                image: uniqueImg
+            };
+            state.proposals.unshift(req);
+            saveState();
+            await syncApi("/proposals", req);
+            closeStockProposalModal();
+            logActivity("INVENTORY", `Stock request ${req.id} (${req.name}, ${req.stockKg} kg) submitted by ${state.currentUser.name}.`);
+            renderOperationsWorkspace();
+            showToast(`Submitted ${req.id} into Approval Pipeline.`);
+        }
+
+        async function approveByAnalyst(reqId) {
+            const req = state.proposals.find(p => p.id === reqId);
+            if (!req) return;
+            req.analystApproved = true;
+            saveState();
+            await syncApi("/proposals", req);
+            logActivity("INVENTORY", `Step 1: Bean Analyst approved ${req.id} (${req.name}). Ready for Store Manager.`);
+            renderOperationsWorkspace();
+            showToast(`Bean Analyst approved ${req.name}! Store Manager can now dispatch to Vendor.`);
+        }
+
+        async function managerApproveAndSendToVendor(reqId) {
+            const req = state.proposals.find(p => p.id === reqId);
+            if (!req) return;
+            if (!req.analystApproved) {
+                showToast("Bean Analyst must approve this bean first!", "fa-solid fa-triangle-exclamation text-amber-400");
+                return;
+            }
+            req.managerApproved = true;
+            req.sentToVendor = true;
+
+            const shp = {
+                id: "SHP-" + Math.floor(600 + Math.random() * 399),
+                reqId: req.id,
+                vendor: "Vendor",
+                beanName: req.name,
+                qtyKg: req.stockKg,
+                eta: "Dispatched by Store Manager",
+                status: "Sent to Vendor"
+            };
+            state.shipments.unshift(shp);
+            saveState();
+            await syncApi("/proposals", req);
+            await syncApi("/shipments", shp);
+            logActivity("INVENTORY", `Step 2: Store Manager approved ${req.id} (${req.name}) and sent ${shp.id} to Vendor.`);
+            renderOperationsWorkspace();
+            showToast(`${req.name} approved & sent to Vendor (${shp.id})!`);
+        }
+
+        async function publishByManager(reqId) {
+            const req = state.proposals.find(p => p.id === reqId);
+            if (!req || !req.analystApproved || !req.managerApproved || req.published) return;
+            req.published = true;
+            const newBean = {
+                id: generateNextBeanId(),
+                name: req.name,
+                origin: req.origin,
+                category: req.category,
+                caffeine: req.caffeine,
+                roast: req.roast,
+                price: req.price,
+                stock: req.stockKg,
+                sold: 0,
+                incoming: 0,
+                notes: `Verified ${req.roast.toLowerCase()} roast lot from ${req.origin}`,
+                image: req.image || COFFEE_IMAGE_POOL[0]
+            };
+            state.beans.unshift(newBean);
+            saveState();
+            await syncApi("/proposals", req);
+            await syncApi("/beans", newBean);
+            logActivity("INVENTORY", `Published ${req.name} (${newBean.id}) to live Catalog & MySQL.`);
+            populateOriginDropdown();
+            renderStats();
+            filterAndRenderCatalog();
+            renderOperationsWorkspace();
+            showToast(`${req.name} is now live in Catalog & MySQL!`);
+        }
+
+        function renderApprovalsTable() {
+            const role = state.currentUser.role;
+            document.getElementById("stockApprovalBody").innerHTML = state.proposals.map(req => {
+                let stageBadge = `<span class="text-[11px] px-2.5 py-1 rounded-full bg-sky-950 text-sky-300">1. Awaiting Bean Analyst</span>`;
+                let actionHtml = `<span class="text-xs text-[#9E8874]">Waiting for Bean Analyst</span>`;
+
+                if (req.published) {
+                    stageBadge = `<span class="text-[11px] px-2.5 py-1 rounded-full bg-emerald-950 text-emerald-300">Published in Catalog</span>`;
+                    actionHtml = `<span class="text-xs text-emerald-400 font-semibold">Live</span>`;
+                } else if (req.analystApproved && req.managerApproved && req.sentToVendor) {
+                    stageBadge = `<span class="text-[11px] px-2.5 py-1 rounded-full bg-purple-950 text-purple-300">2. Sent to Vendor</span>`;
+                    if (role === "STORE_MANAGER" || role === "ADMIN") {
+                        actionHtml = `<button type="button" onclick="publishByManager('${req.id}')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer">Publish to Catalog</button>`;
+                    } else {
+                        actionHtml = `<span class="text-xs text-purple-300">Dispatched to Vendor</span>`;
+                    }
+                } else if (req.analystApproved) {
+                    stageBadge = `<span class="text-[11px] px-2.5 py-1 rounded-full bg-amber-950 text-amber-300">Analyst Approved → Ready for Manager</span>`;
+                    if (role === "STORE_MANAGER" || role === "ADMIN") {
+                        actionHtml = `<button type="button" onclick="managerApproveAndSendToVendor('${req.id}')" class="bg-[#E4A853] hover:bg-[#F3C178] text-[#120B07] px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer">Approve & Send to Vendor</button>`;
+                    } else {
+                        actionHtml = `<span class="text-xs text-amber-300">Awaiting Store Manager</span>`;
+                    }
+                } else {
+                    if (role === "BEAN_ANALYST" || role === "ADMIN") {
+                        actionHtml = `<button type="button" onclick="approveByAnalyst('${req.id}')" class="bg-sky-600 hover:bg-sky-500 text-white px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer">Analyst Approve</button>`;
+                    } else if (role === "STORE_MANAGER") {
+                        actionHtml = `<button type="button" disabled title="Bean Analyst must approve first" class="bg-[#2B1A10] text-[#7A6555] px-3 py-1.5 rounded-xl text-xs font-bold opacity-60 cursor-not-allowed">Locked (Needs Analyst)</button>`;
+                    }
+                }
+
+                return `
+                    <tr>
+                        <td class="p-3 font-mono text-xs text-[#F3C178]">${req.id}</td>
+                        <td class="p-3">
+                            <div class="font-bold">${req.name}</div>
+                            <div class="text-xs text-[#CEBBA8]">${req.origin} • ${req.category} • ${req.caffeine} • ${req.roast}</div>
+                        </td>
+                        <td class="p-3 text-xs">${req.stockKg} kg @ <span class="text-[#F3C178] font-bold">$${req.price}/kg</span></td>
+                        <td class="p-3 text-xs text-[#CEBBA8]">${req.submittedBy}</td>
+                        <td class="p-3">${stageBadge}</td>
+                        <td class="p-3 text-right">${actionHtml}</td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        // ============================================================
+        // CRUD OPERATIONS (Create, Read, Edit, Delete for Admin, Store Manager, Bean Analyst)
+        // ============================================================
+        function renderAdminTable() {
+            const q = (document.getElementById("adminSearchInput")?.value || "").trim().toLowerCase();
+            const canEdit = ["ADMIN", "STORE_MANAGER", "BEAN_ANALYST"].includes(state.currentUser.role);
+            document.getElementById("permissionSummaryText").textContent = canEdit
+                ? "Create, Read, Edit, and Delete active for Admin, Store Manager & Bean Analyst (synced live with MySQL)."
+                : "Read-only inventory view.";
+
+            const rows = state.beans.filter(b =>
+                !q || b.id.toLowerCase().includes(q) || b.name.toLowerCase().includes(q) || b.origin.toLowerCase().includes(q) || b.category.toLowerCase().includes(q)
+            );
+
+            document.getElementById("adminTableBody").innerHTML = rows.map(b => `
+                <tr>
+                    <td class="p-3 font-mono text-xs text-[#F3C178]">${b.id}</td>
+                    <td class="p-3 font-semibold">${b.name} <span class="text-xs text-[#9E8874]">(${b.origin})</span></td>
+                    <td class="p-3 text-xs text-[#CEBBA8]">${b.category}</td>
+                    <td class="p-3 text-xs">${b.caffeine}</td>
+                    <td class="p-3 text-xs">${b.roast}</td>
+                    <td class="p-3 text-xs font-bold text-[#F3C178]">$${Number(b.price).toFixed(2)}</td>
+                    <td class="p-3 text-xs font-semibold text-emerald-300">${b.stock} kg</td>
+                    <td class="p-3 text-right space-x-1.5">
+                        ${canEdit
+                            ? `<button type="button" onclick="openEditBeanModal('${b.id}')" class="bg-[#2B1A10] hover:bg-[#3C2518] text-[#F3C178] border border-[#5A3B26] px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer"><i class="fa-solid fa-pen mr-1"></i>Edit</button>
+                               <button type="button" onclick="deleteBeanLot('${b.id}')" class="bg-rose-950 hover:bg-rose-900 text-rose-200 border border-rose-700/50 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer"><i class="fa-solid fa-trash mr-1"></i>Delete</button>`
+                            : `<span class="text-xs text-[#9E8874]">—</span>`
+                        }
+                    </td>
+                </tr>
+            `).join("");
+        }
+
+        function openCreateBeanModal() {
+            isModalOpen = true;
+            document.getElementById("createBeanName").value = "";
+            document.getElementById("createBeanOrigin").value = "";
+            document.getElementById("createBeanPrice").value = "";
+            document.getElementById("createBeanStock").value = "";
+            document.getElementById("createBeanNotes").value = "";
+            const m = document.getElementById("createBeanModal");
+            m.classList.remove("hidden");
+            m.classList.add("flex");
+        }
+
+        function closeCreateBeanModal() {
+            isModalOpen = false;
+            const m = document.getElementById("createBeanModal");
+            m.classList.add("hidden");
+            m.classList.remove("flex");
+        }
+
+        async function saveNewBeanLot(e) {
+            e.preventDefault();
+            const newBean = {
+                id: generateNextBeanId(),
+                name: document.getElementById("createBeanName").value.trim(),
+                origin: document.getElementById("createBeanOrigin").value.trim(),
+                category: document.getElementById("createBeanCategory").value,
+                caffeine: document.getElementById("createBeanCaffeine").value,
+                roast: document.getElementById("createBeanRoast").value,
+                price: parseFloat(document.getElementById("createBeanPrice").value),
+                stock: parseFloat(document.getElementById("createBeanStock").value),
+                sold: 0,
+                incoming: 0,
+                notes: document.getElementById("createBeanNotes").value.trim() || "Freshly added roastery lot",
+                image: COFFEE_IMAGE_POOL[state.beans.length % COFFEE_IMAGE_POOL.length]
+            };
+            state.beans.unshift(newBean);
+            saveState();
+            await syncApi("/beans", newBean, "POST");
+            closeCreateBeanModal();
+            logActivity("INVENTORY", `${state.currentUser.name} created bean lot ${newBean.name} (${newBean.id}) in Catalog & MySQL.`);
+            populateOriginDropdown();
+            renderStats();
+            filterAndRenderCatalog();
+            renderOperationsWorkspace();
+            showToast(`Created ${newBean.name} (${newBean.id}) & saved to MySQL!`);
+        }
+
+        function openEditBeanModal(beanId) {
+            const b = state.beans.find(x => x.id === beanId);
+            if (!b) return;
+            isModalOpen = true;
+            document.getElementById("editBeanId").value = b.id;
+            document.getElementById("editBeanName").value = b.name;
+            document.getElementById("editBeanPrice").value = b.price;
+            document.getElementById("editBeanStock").value = b.stock;
+            const m = document.getElementById("editBeanModal");
+            m.classList.remove("hidden");
+            m.classList.add("flex");
+        }
+
+        function closeEditBeanModal() {
+            isModalOpen = false;
+            const m = document.getElementById("editBeanModal");
+            m.classList.add("hidden");
+            m.classList.remove("flex");
+        }
+
+        async function saveBeanEdit(e) {
+            e.preventDefault();
+            const b = state.beans.find(x => x.id === document.getElementById("editBeanId").value);
+            if (!b) return;
+            b.name = document.getElementById("editBeanName").value.trim();
+            b.price = parseFloat(document.getElementById("editBeanPrice").value);
+            b.stock = parseFloat(document.getElementById("editBeanStock").value);
+            saveState();
+            await syncApi("/beans", b, "POST");
+            closeEditBeanModal();
+            logActivity("INVENTORY", `${state.currentUser.name} updated ${b.name} (${b.id}): $${b.price}/kg, ${b.stock} kg stock.`);
+            renderStats();
+            filterAndRenderCatalog();
+            renderOperationsWorkspace();
+            showToast(`Updated ${b.name} & synced to MySQL!`);
+        }
+
+        async function deleteBeanLot(beanId) {
+            const b = state.beans.find(x => x.id === beanId);
+            if (!b) return;
+            if (!confirm(`Delete ${b.name} (${beanId}) from Catalog and MySQL?`)) return;
+
+            state.beans = state.beans.filter(x => x.id !== beanId);
+            saveState();
+            await syncApi(`/beans/${encodeURIComponent(beanId)}`, null, "DELETE");
+            logActivity("INVENTORY", `${state.currentUser.name} deleted bean lot ${b.name} (${beanId}) from Catalog & MySQL.`);
+            populateOriginDropdown();
+            renderStats();
+            filterAndRenderCatalog();
+            renderOperationsWorkspace();
+            showToast(`Deleted ${b.name} (${beanId}) from MySQL!`);
+        }
+
+        // Team Member Creation (Admin)
+        function openAddMemberModal(role) {
+            isModalOpen = true;
+            document.getElementById("newMemberRole").value = role;
+            document.getElementById("addMemberTitle").textContent = `Add ${role.replace("_", " ")}`;
+            document.getElementById("newMemberName").value = "";
+            document.getElementById("newMemberSpecialty").value = "";
+            const m = document.getElementById("addMemberModal");
+            m.classList.remove("hidden");
+            m.classList.add("flex");
+        }
+
+        function closeAddMemberModal() {
+            isModalOpen = false;
+            const m = document.getElementById("addMemberModal");
+            m.classList.add("hidden");
+            m.classList.remove("flex");
+        }
+
+        async function createTeamMember(e) {
+            e.preventDefault();
+            const role = document.getElementById("newMemberRole").value;
+            const rawName = document.getElementById("newMemberName").value.trim();
+            const specialty = document.getElementById("newMemberSpecialty").value.trim() || "Roastery Operations";
+            const id = role.slice(0, 3) + "-" + Math.floor(10 + Math.random() * 89);
+            const displayName = `${rawName} (${role.replace("_", " ")})`;
+            const email = `${rawName.toLowerCase().replace(/[^a-z0-9]/g, "")}${Math.floor(10 + Math.random() * 89)}@aromatique.coffee`;
+            const newUser = { id, name: displayName, role, badge: role.replace("_", " "), email, password: "staff123", specialty };
+            ACCOUNTS.push(newUser);
+            saveState();
+            await syncApi("/users", newUser);
+            closeAddMemberModal();
+            logActivity("USER", `Admin created ${role.replace("_", " ")} account for ${rawName} (${email}).`);
+            renderAdminProfilesGrid();
+            showToast(`Created account for ${rawName} (${email}).`);
+        }
+
+        // Vendor Shipments
+        function openNewVendorShipmentModal() {
+            isModalOpen = true;
+            const m = document.getElementById("vendorShipmentModal");
+            m.classList.remove("hidden");
+            m.classList.add("flex");
+        }
+
+        function closeVendorShipmentModal() {
+            isModalOpen = false;
+            const m = document.getElementById("vendorShipmentModal");
+            m.classList.add("hidden");
+            m.classList.remove("flex");
+        }
+
+        async function submitVendorShipment(e) {
+            e.preventDefault();
+            const shp = {
+                id: "SHP-" + Math.floor(600 + Math.random() * 399),
+                vendor: document.getElementById("shipVendorName").value.trim(),
+                beanName: document.getElementById("shipBeanName").value.trim(),
+                qtyKg: parseFloat(document.getElementById("shipQtyKg").value),
+                eta: document.getElementById("shipEta").value.trim(),
+                status: "In Transit"
+            };
+            state.shipments.unshift(shp);
+            saveState();
+            await syncApi("/shipments", shp);
+            closeVendorShipmentModal();
+            logActivity("INVENTORY", `Shipment ${shp.id} (${shp.qtyKg} kg ${shp.beanName}) logged by ${shp.vendor}.`);
+            renderVendorShipmentsTable();
+            showToast(`Logged shipment ${shp.id}.`);
+        }
+
+        async function vendorAcceptShipment(shpId) {
+            const shp = state.shipments.find(s => s.id === shpId);
+            if (!shp) return;
+            shp.status = "In Transit (Vendor Accepted)";
+            saveState();
+            await syncApi("/shipments", shp);
+            logActivity("INVENTORY", `Vendor accepted & dispatched shipment ${shp.id} (${shp.beanName}).`);
+            renderOperationsWorkspace();
+            showToast(`Vendor dispatched ${shp.id}!`);
+        }
+
+        async function markShipmentReceived(shpId) {
+            const shp = state.shipments.find(s => s.id === shpId);
+            if (!shp || shp.status === "Received") return;
+            shp.status = "Received";
+            const existingBean = state.beans.find(b => b.name.toLowerCase() === shp.beanName.toLowerCase());
+            if (existingBean) {
+                existingBean.stock = Number((Number(existingBean.stock) + Number(shp.qtyKg)).toFixed(2));
+                await syncApi("/beans", existingBean);
+            }
+            saveState();
+            await syncApi("/shipments", shp);
+            logActivity("INVENTORY", `Shipment ${shp.id} (${shp.qtyKg} kg ${shp.beanName}) received & stock updated.`);
+            renderStats();
+            filterAndRenderCatalog();
+            renderOperationsWorkspace();
+            showToast(`Shipment ${shp.id} received & stock updated in MySQL!`);
+        }
+
+        function renderVendorShipmentsTable() {
+            const role = state.currentUser.role;
+            document.getElementById("vendorShipmentsBody").innerHTML = state.shipments.map(s => {
+                let actionHtml = `<span class="text-xs text-[#9E8874]">—</span>`;
+                if (s.status === "Sent to Vendor" && role === "VENDOR") {
+                    actionHtml = `<button type="button" onclick="vendorAcceptShipment('${s.id}')" class="bg-sky-600 hover:bg-sky-500 text-white px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer">Accept & Dispatch</button>`;
+                } else if (s.status !== "Received" && ["ADMIN", "STORE_MANAGER"].includes(role)) {
+                    actionHtml = `<button type="button" onclick="markShipmentReceived('${s.id}')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer">Mark Received</button>`;
+                }
+                return `
+                    <tr>
+                        <td class="p-3 font-mono text-xs text-[#F3C178]">${s.id}</td>
+                        <td class="p-3 text-xs font-semibold">${s.vendor}</td>
+                        <td class="p-3 text-xs">${s.beanName}</td>
+                        <td class="p-3 text-xs font-bold text-emerald-300">${s.qtyKg} kg</td>
+                        <td class="p-3 text-xs text-[#CEBBA8]">${s.eta}</td>
+                        <td class="p-3"><span class="text-[11px] px-2.5 py-1 rounded-full ${s.status === 'Received' ? 'bg-emerald-950 text-emerald-300' : 'bg-amber-950 text-amber-300'}">${s.status}</span></td>
+                        <td class="p-3 text-right">${actionHtml}</td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        // Direct Messaging
+        function getThreadKey(userA, userB) {
+            return [userA, userB].sort().join("__");
+        }
+
+        function getAvailableChatContacts() {
+            return ACCOUNTS.filter(a => a.id !== state.currentUser.id && a.role !== "GUEST");
+        }
+
+        function openChatDrawer(contactId) {
+            if (contactId) state.activeChatContactId = contactId;
+            const contacts = getAvailableChatContacts();
+            const sel = document.getElementById("chatContactSelect");
+            sel.innerHTML = contacts.map(c => `<option value="${c.id}" ${c.id === state.activeChatContactId ? "selected" : ""}>${c.name} — ${c.badge}</option>`).join("");
+            if (!contacts.some(c => c.id === state.activeChatContactId) && contacts[0]) {
+                state.activeChatContactId = contacts[0].id;
+                sel.value = contacts[0].id;
+            }
+            renderChatMessages();
+            document.getElementById("chatDrawerBackdrop").classList.remove("hidden");
+            document.getElementById("chatDrawer").classList.remove("hidden");
+            document.getElementById("chatDrawer").classList.add("flex");
+        }
+
+        function closeChatDrawer() {
+            document.getElementById("chatDrawerBackdrop").classList.add("hidden");
+            document.getElementById("chatDrawer").classList.add("hidden");
+            document.getElementById("chatDrawer").classList.remove("flex");
+        }
+
+        function switchChatContact(contactId) {
+            state.activeChatContactId = contactId;
+            renderChatMessages();
+            if (state.activeOpsSubtab === "messages") renderInlineMessagesPanel();
+        }
+
+        function renderBubbleList(msgs) {
+            if (!msgs || msgs.length === 0) {
+                return `<p class="text-[#9E8874] text-center py-8">No messages yet. Type below to start chatting!</p>`;
+            }
+            return msgs.map(m => {
+                const mine = m.sender === state.currentUser.id;
+                return `
+                    <div class="flex flex-col ${mine ? 'items-end' : 'items-start'}">
+                        <div class="max-w-[85%] rounded-2xl px-3.5 py-2.5 ${mine ? 'bg-[#E4A853] text-[#120B07] font-medium' : 'bg-[#26170F] text-[#FBF5EE] border border-[#3E2618]'}">
+                            <p>${m.text}</p>
+                        </div>
+                        <span class="text-[10px] text-[#9E8874] mt-1">${m.senderName} • ${m.time}</span>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function updateUnreadBadge() {
+            const myId = state.currentUser.id;
+            let count = 0;
+            Object.entries(state.threads).forEach(([key, arr]) => {
+                if (key.includes(myId)) count += arr.length;
+            });
+            document.getElementById("unreadMsgBadge").textContent = count;
+        }
+
+        function renderChatMessages() {
+            const contacts = getAvailableChatContacts();
+            if (!contacts.some(c => c.id === state.activeChatContactId) && contacts[0]) {
+                state.activeChatContactId = contacts[0].id;
+            }
+            const cid = state.activeChatContactId;
+            const contact = ACCOUNTS.find(a => a.id === cid);
+            document.getElementById("chatRecipientSubtitle").textContent = contact ? `Chatting with ${contact.name} (${contact.badge})` : "Direct Chat";
+            const tKey = getThreadKey(state.currentUser.id, cid);
+            const msgs = state.threads[tKey] || [];
+            const box = document.getElementById("chatMessagesBox");
+            box.innerHTML = renderBubbleList(msgs);
+            box.scrollTop = box.scrollHeight;
+            updateUnreadBadge();
+        }
+
+        function renderInlineMessagesPanel() {
+            const contacts = getAvailableChatContacts();
+            if (!contacts.some(c => c.id === state.activeChatContactId) && contacts[0]) {
+                state.activeChatContactId = contacts[0].id;
+            }
+            const listEl = document.getElementById("inlineContactsList");
+            if (!listEl) return;
+            listEl.innerHTML = contacts.map(c => {
+                const tKey = getThreadKey(state.currentUser.id, c.id);
+                const count = (state.threads[tKey] || []).length;
+                const active = c.id === state.activeChatContactId;
+                return `
+                    <button type="button" onclick="switchChatContact('${c.id}')" class="w-full text-left p-3 rounded-xl border transition-all flex items-center justify-between gap-2 cursor-pointer ${active ? 'bg-[#2D1B11] border-[#E4A853]' : 'bg-[#1B100A] border-[#2E1C12] hover:border-[#5A3B26]'}">
+                        <div>
+                            <div class="font-bold text-xs text-[#FBF5EE]">${c.name}</div>
+                            <div class="text-[10px] text-[#E4A853]">${c.badge}</div>
+                        </div>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-[#24160E] text-[#CEBBA8] border border-[#3E2618]">${count}</span>
+                    </button>
+                `;
+            }).join("");
+
+            const contact = ACCOUNTS.find(a => a.id === state.activeChatContactId);
+            document.getElementById("inlineChatHeader").textContent = contact ? `Conversation with ${contact.name} (${contact.badge})` : "Select a contact";
+            const tKey = getThreadKey(state.currentUser.id, state.activeChatContactId);
+            const msgs = state.threads[tKey] || [];
+            const box = document.getElementById("inlineChatMessagesBox");
+            box.innerHTML = renderBubbleList(msgs);
+            box.scrollTop = box.scrollHeight;
+            updateUnreadBadge();
+        }
+
+        async function pushDirectMessage(text) {
+            const cid = state.activeChatContactId;
+            if (!cid || !text) return;
+            const tKey = getThreadKey(state.currentUser.id, cid);
+            if (!state.threads[tKey]) state.threads[tKey] = [];
+            const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const msgObj = { sender: state.currentUser.id, senderName: state.currentUser.name, text, time: now };
+            state.threads[tKey].push(msgObj);
+            saveState();
+            await syncApi("/messages", { threadKey: tKey, ...msgObj });
+            const contact = ACCOUNTS.find(a => a.id === cid);
+            logActivity("MESSAGE", `${state.currentUser.name} messaged ${contact ? contact.name : cid}: "${text}"`);
+            renderChatMessages();
+            if (state.activeOpsSubtab === "messages") renderInlineMessagesPanel();
+        }
+
+        function sendChatMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById("chatInput");
+            const text = input.value.trim();
+            if (!text) return;
+            input.value = "";
+            pushDirectMessage(text);
+        }
+
+        function sendInlineChatMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById("inlineChatInput");
+            const text = input.value.trim();
+            if (!text) return;
+            input.value = "";
+            pushDirectMessage(text);
+        }
+
+        // Boot & Continuous 4-second Bidirectional SQL Sync
+        syncRoleUI();
+        renderChatMessages();
+        syncStateFromMySQL(false);
+        setInterval(() => syncStateFromMySQL(false), 4000);
+    </script>
+</body>
+</html>
